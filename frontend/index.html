@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HosPred | Analyse your risk of readmission</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <nav>
+        <div class="logo">
+            <a href="/"><h1>Hos<span class="change">Pred.</span></h1></a>
+        </div>
+        <button
+            class="nav-toggle"
+            id="nav-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="nav-menu"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="nav-elements" id="nav-menu">
+            <ul>
+                <li><a href="/about" class="nav-selected">About</a></li>
+                <li><a href="/dashboard" class="nav-selected">Dashboard</a></li>
+                <li><a href="/understand" class="nav-selected">Understand Results</a></li>
+                <!-- <li><a href="#" class="nav-selected">Model information</a></li> -->
+            </ul>
+            <a href="/predict"><button class="primary-button">New Analysis</button></a>
+        </div>
+    </nav>
+
+    <section class="one">
+
+        <div class="wrapper">
+            <div class="hero-part">
+                <img class="hero-illustration" src="/static/assets/hero-illustration.svg" alt="Hospital Reception counter illustration">
+                <h1>Worrying whether to <span>Readmit</span> again?</h1>
+                <p>Analyze patient information and get an AI-powered estimate of hospital readmission risk in seconds.</p>
+                <div class="buttons">
+                    <a href="#how-it-works"><button class="secondary-button">How it works?</button></a>
+                    <a href="/predict"><button class="primary-button">Analyze your condition</button></a>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- ==========================================
+        HOSPred PRODUCT FEATURES
+    ========================================== -->
+
+    <section class="features-section" id="how-it-works">
+
+        <div class="wrapper">
+
+            <!-- FEATURE 1: AI PREDICTION -->
+            <div class="feature-row">
+
+                <div class="feature-content">
+                    <!-- <span class="feature-tag">01 / AI-POWERED ANALYSIS</span> -->
+
+                    <h2>Understand readmission risk through intelligent prediction.</h2>
+
+                    <p>
+                        HosPred analyzes patient information using a machine
+                        learning model to estimate the likelihood of hospital
+                        readmission within 30 days.
+                    </p>
+
+                    <ul class="feature-points">
+                        <li>Machine learning-based risk estimation</li>
+                        <li>Patient-specific prediction results</li>
+                        <li>Clear and accessible result presentation</li>
+                    </ul>
+                </div>
+
+                <div class="feature-visual">
+                    <!-- Add your prediction page screenshot here -->
+                    <img src="/static/assets/image1.png"
+                        alt="HosPred prediction interface">
+                </div>
+
+            </div>
+
+
+            <!-- FEATURE 2: VISUALISATION -->
+            <div class="feature-row reverse">
+
+                <div class="feature-content">
+                    <!-- <span class="feature-tag">02 / DATA VISUALISATION</span> -->
+
+                    <h2>Turn prediction results into meaningful visuals.</h2>
+
+                    <p>
+                        Explore prediction probabilities through intuitive
+                        charts that make model outputs easier to understand.
+                    </p>
+
+                    <ul class="feature-points">
+                        <li>Interactive probability charts</li>
+                        <li>Clear visual distinction between prediction classes</li>
+                        <li>Easy-to-understand result summaries</li>
+                    </ul>
+                </div>
+
+                <div class="feature-visual">
+                    <!-- Add your chart screenshot here -->
+                    <img src="/static/assets/image2.png"
+                        alt="HosPred prediction visualisation">
+                </div>
+
+            </div>
+
+
+            <!-- FEATURE 3: MODEL CONTRIBUTIONS -->
+            <div class="feature-row">
+
+                <div class="feature-content">
+                    <!-- <span class="feature-tag">03 / MODEL INTERPRETABILITY</span> -->
+
+                    <h2>Explore what influenced an individual prediction.</h2>
+
+                    <p>
+                        View the contribution of different patient attributes
+                        to the model's output and understand how they influence
+                        its prediction.
+                    </p>
+
+                    <ul class="feature-points">
+                        <li>Patient-specific contribution breakdown</li>
+                        <li>Positive and negative model contributions</li>
+                        <li>More transparency into model behaviour</li>
+                    </ul>
+                </div>
+
+                <div class="feature-visual">
+                    <!-- Add your contribution chart screenshot here -->
+                    <img src="/static/assets/image3.png"
+                        alt="HosPred model contribution chart">
+                </div>
+
+            </div>
+
+
+            <!-- FEATURE 4: AI GUIDANCE -->
+            <div class="feature-row reverse">
+
+                <div class="feature-content">
+                    <!-- <span class="feature-tag">04 / AI-GENERATED GUIDANCE</span> -->
+
+                    <h2>Make complex results easier to understand.</h2>
+
+                    <p>
+                        AI-generated patient guidance presents additional
+                        context around the prediction in clear and
+                        understandable language.
+                    </p>
+
+                    <ul class="feature-points">
+                        <li>Personalised guidance based on analysis information</li>
+                        <li>Readable explanations and suggestions</li>
+                        <li>Designed to support discussions with healthcare providers</li>
+                    </ul>
+                </div>
+
+                <div class="feature-visual">
+                    <!-- Add your AI guidance screenshot here -->
+                    <img src="/static/assets/image4.png"
+                        alt="HosPred AI-generated patient guidance">
+                </div>
+
+            </div>
+
+
+            <!-- FEATURE 5: DASHBOARD -->
+            <div class="feature-row">
+
+                <div class="feature-content">
+                    <!-- <span class="feature-tag">05 / ANALYSIS MANAGEMENT</span> -->
+
+                    <h2>Keep every analysis organised in one place.</h2>
+
+                    <p>
+                        Manage previously created analyses through a central
+                        dashboard designed to make accessing and reviewing
+                        records straightforward.
+                    </p>
+
+                    <ul class="feature-points">
+                        <li>Centralised analysis history</li>
+                        <li>Search and filter previous records</li>
+                        <li>Analysis management and privacy controls</li>
+                    </ul>
+                </div>
+
+                <div class="feature-visual">
+                    <!-- Add your dashboard screenshot here -->
+                    <img src="/static/assets/image5.png"
+                        alt="HosPred analysis dashboard">
+                </div>
+
+            </div>
+
+
+            <!-- FEATURE 6: REPORTS AND SHARING -->
+            <div class="feature-row reverse">
+
+                <div class="feature-content">
+                    <!-- <span class="feature-tag">06 / REPORTS & SHARING</span> -->
+
+                    <h2>Make analysis results easier to access and share.</h2>
+
+                    <p>
+                        Generate downloadable analysis reports and share
+                        results with healthcare providers through supported
+                        sharing options.
+                    </p>
+
+                    <ul class="feature-points">
+                        <li>Downloadable PDF reports</li>
+                        <li>Analysis link sharing</li>
+                        <li>Email and WhatsApp sharing options</li>
+                    </ul>
+                </div>
+
+                <div class="feature-visual">
+                    <!-- Add your report screenshot here -->
+                    <img src="/static/assets/image6.png"
+                        alt="HosPred analysis report">
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+<!-- 
+
+    <section class="one-full">
+        <div class="wrapper">
+            <h1>Don't worry! Get an Estimated Results</h1>
+            <p>Use HosPred AI to predict the likeness of admitting again into the Hospital.</p>
+        </div>
+
+    </section> -->
+
+    <script src="/static/js/navbar.js"></script>
+</body>
+
+ 
+<footer>
+    <div class="foot-container">
+
+        <div class="footer-brand">
+            <h3>Hos<span>Pred.</span></h3>
+            <p>
+                AI-powered hospital readmission prediction
+                for research and informational purposes.
+            </p>
+        </div>
+
+        <div class="footer-bottom">
+            <p>
+                &copy; 2026 HosPred. All rights reserved.
+            </p>
+
+            <p>
+                Designed using our frontend development skills, with AI tools assisting in the development process.
+            </p>
+        </div>
+
+        <div class="footer-disclaimer">
+            <p>
+                Predictions are experimental and should not replace
+                professional medical judgment or clinical decisions.
+            </p>
+        </div>
+
+    </div>
+</footer>
+</html>

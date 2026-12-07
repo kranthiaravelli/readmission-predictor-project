@@ -1,0 +1,165 @@
+
+[
+  {
+    "id": "DOC-HYD-ENDO-001",
+    "type": "doctor",
+    "name": "Dr. Kiran Kumar Yamsani",
+    "specialty": "Diabetologist and Endocrinologist",
+    "qualification": "MBBS MD Fellowship In Diabetes (FCD), P.G. Diploma In Endocrinology (U.K)",
+    "hospital": "Apollo Sugar Clinic",
+    "location": "Srinagar Colony (Yella Reddy Guda), Hyderabad, Telangana",
+    "email": null,
+    "contact": null,
+    "website": "https://apollosugar.com/diabetes-specialist/hyderabad/srinagar-colony-main-road/dr-kiran-kumar-yamsani",
+    "rating": {
+      "score": 5.0,
+      "reviews": 201
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes", "endocrine"]
+  },
+  {
+    "id": "DOC-HYD-ENDO-002",
+    "type": "doctor",
+    "name": "Dr. Bipin Kumar Sethi",
+    "specialty": "Endocrinology",
+    "qualification": "MBBS, MD (Medicine), DM (Endocrinology)",
+    "hospital": "CARE Hospitals Outpatient Centre",
+    "location": "Banjara Hills, Hyderabad, Telangana",
+    "email": null,
+    "contact": "+91-40-68106529",
+    "website": "https://www.carehospitals.com/doctor/hyderabad/banjara-hills/bipin-kumar-sethi-endocrinologist",
+    "rating": {
+      "score": 4.7,
+      "reviews": 399
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["endocrine"]
+  },
+  {
+    "id": "DOC-HYD-ENDO-003",
+    "type": "doctor",
+    "name": "Dr. Deepthi Kondagari",
+    "specialty": "Endocrinology",
+    "qualification": "MBBS from OU, MD in Internal Medicine ",
+    "hospital": "EndoRheuma Care",
+    "location": "Saroornagar / L. B. Nagar, Hyderabad, Telangana",
+    "email": "endorheumacare@gmail.com",
+    "contact": "+91 9381532660",
+    "website": "https://www.endorheumacare.com/dr-deepthi-kondagari/",
+    "rating": {
+      "score": 5.0,
+      "reviews": 5378
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["endocrine"]
+  },
+  {
+    "id": "DOC-HYD-ENDO-004",
+    "type": "doctor",
+    "name": "Dr. Sridevi Paladugu",
+    "specialty": "Diabetologist and Hypertension Specialist",
+    "qualification": "MD, DM (Endocrinology)",
+    "hospital": "Apollo Hospitals / Apollo Sugar Clinic",
+    "location": "Jubilee Hills, Hyderabad, Telangana",
+    "email": null,
+    "contact": null,
+    "website": null,
+    "rating": {
+      "score": null,
+      "reviews": null
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes", "hypertension", "endocrine"]
+  },
+  {
+    "id": "DOC-HYD-ENDO-005",
+    "type": "doctor",
+    "name": "Dr. Naseemuddin N Shaikh",
+    "specialty": "Endocrinology, Diabetes and Thyroid Care",
+    "qualification": "MD, DM (Endocrinology), SCE (UK)",
+    "hospital": "Dr Naseem Endocrine & Diabetes Clinic; EndoConsult Clinic",
+    "location": "Murad Nagar / Asif Nagar, Hyderabad, Telangana",
+    "email": "endoconsult.naseem@gmail.com",
+    "contact": "+91-78159 64646",
+    "website": "https://drnaseemendocrinologist.com/",
+    "rating": {
+      "score": 4.9,
+      "reviews": 350
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes", "thyroid", "endocrine"]
+  },
+  {
+    "id": "DOC-HYD-ENDO-006",
+    "type": "doctor",
+    "name": "Dr. C. G. Sastry",
+    "specialty": "Diabetology",
+    "qualification": "Qualification Unavailable",
+    "hospital": "GVK Health",
+    "location": "Jubilee Hills, Hyderabad, Telangana",
+    "email": null,
+    "contact": null,
+    "website": null,
+    "rating": {
+      "score": null,
+      "reviews": null
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes"]
+  },
+  {
+    "id": "CLINIC-HYD-DIAB-001",
+    "type": "clinic",
+    "name": "Apollo Sugar Clinic",
+    "specialty": "Diabetes Care",
+    "qualification": "Clinic",
+    "hospital": "Apollo Sugar Clinic",
+    "location": "No. 3-5-836 to 836, Apollo Hospitals, Near Old MLA Quarters, King Koti, Hyderabad, Telangana 500029",
+    "email": null,
+    "contact": null,
+    "website": "https://apollosugar.com/",
+    "rating": {
+      "score": 4.9,
+      "reviews": 1500
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes"]
+  },
+  {
+    "id": "CLINIC-HYD-DIAB-002",
+    "type": "clinic",
+    "name": "Dr. Sanjoy Paul",
+    "specialty": "Diabetes Care",
+    "qualification": "PG Diploma in Diabetology",
+    "hospital": "Dr. Paul's Clinic",
+    "location": "Road No. 1, Banjara Hills, Hyderabad, Telangana",
+    "email": null,
+    "contact": null,
+    "website": "https://www.practo.com/hyderabad/doctor/dr-prashanth-kumar-g-general-physician/recommended",
+    "rating": {
+      "score": 5.0,
+      "reviews": 403
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes"]
+  },
+  {
+    "id": "CLINIC-HYD-DIAB-003",
+    "type": "clinic",
+    "name": "Dr. Mohan's Diabetes Specialities Centre",
+    "specialty": "Diabetes Care",
+    "qualification": null,
+    "hospital": "Dr. Mohan's Diabetes Specialities Centre",
+    "location": "R.K. Mutt Road, 1-2-365, 36/5&9, Indira Park Road, Opposite Indira Park, Domalguda, Himayatnagar, Hyderabad, Telangana 500080",
+    "email": "appointments-gop@drmohans.com",
+    "contact": "+91 9677188888",
+    "website": "https://drmohans.com/diabetes-centre-locations/telangana/",
+    "rating": {
+      "score": 4.9,
+      "reviews": 4400
+    },
+    "risk_levels": ["low", "moderate", "high"],
+    "conditions": ["diabetes"]
+  }
+]

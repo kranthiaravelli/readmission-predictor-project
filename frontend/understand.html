@@ -1,0 +1,315 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>HosPred | Understand Your Results</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+    <!-- ==========================================
+         NAVIGATION BAR
+    =========================================== -->
+
+    <nav>
+        <div class="logo">
+            <a href="/"><h1>Hos<span class="change">Pred.</span></h1></a>
+        </div>
+        <button
+            class="nav-toggle"
+            id="nav-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="nav-menu"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="nav-elements" id="nav-menu">
+            <ul>
+                <li><a href="/about" class="nav-selected">About</a></li>
+                <li><a href="/dashboard" class="nav-selected">Dashboard</a></li>
+                <li><a href="/understand" class="nav-selected selected">Understand Results</a></li>
+                <!-- <li><a href="#" class="nav-selected">Model information</a></li> -->
+            </ul>
+            <a href="/predict"><button class="primary-button">New Analysis</button></a>
+        </div>
+    </nav>
+
+
+    <!-- ==========================================
+         MAIN CONTENT
+    =========================================== -->
+
+    <main class="understand-container">
+
+        <!-- PAGE INTRODUCTION -->
+
+        <section class="understand-header">
+
+            <!-- <div class="section-tag">
+                AI-Powered Explanation
+            </div> -->
+
+            <h1>
+                Understand Your Results.
+            </h1>
+
+            <p>
+                Get a clearer understanding of your HosPred analysis
+                through an AI-generated explanation of your prediction,
+                contributing factors and important considerations.
+            </p>
+
+        </section>
+
+        
+        <!-- SEARCH ANALYSES -->
+
+        <section class="analysis-search-section">
+
+        <div class="search-analyses">
+
+            <input
+                type="text"
+                name="search-analyses"
+                id="search-analyses"
+                placeholder="Search by Analysis ID or Patient Name..."
+            >
+
+            <button class="primary-button" id="search-analysis-btn">
+                Search Analysis
+            </button>
+
+        </div>
+
+        <!-- SEARCH LOADER -->
+
+        <div class="search-analysis-loading" id="search-analysis-loading"
+            style="display: none;">
+
+            <div class="loading-spinner"></div>
+
+            <p>Searching your analyses...</p>
+
+        </div>
+
+        <!-- SEARCH OUTPUT -->
+
+        <div class="search-analysis-output" id="search-analysis-output" style="display: none;">
+
+            <div class="empty-analysis-state">
+
+                <h3>Find an Analysis</h3>
+
+                <p>
+                    Search your previous analyses to generate
+                    an AI-powered explanation.
+                </p>
+
+            </div>
+
+        </div>
+
+        </section>
+
+
+
+        <!-- AI EXPLANATION SECTION -->
+
+        <section class="understand-content" id="open-explain" style="display: none;">
+
+            <div class="understand-title">
+
+                <div>
+                    <h2>Your Analysis, Explained</h2>
+
+                    <p>
+                        A detailed explanation based on your analysis results.
+                    </p>
+                </div>
+
+                <span class="ai-status">
+                    <!-- <span class="status-dot"></span> -->
+                    AI Generated
+                </span>
+
+            </div>
+
+
+            <!-- LOADING STATE -->
+
+            <div id="explanation-loading" class="explanation-loading">
+
+                <div class="loading-spinner"></div>
+
+                <h3>Preparing your explanation...</h3>
+
+                <p>
+                    HosPred AI is analysing your results to generate
+                    an easy-to-understand explanation.
+                </p>
+
+            </div>
+
+
+            <!-- ERROR STATE -->
+
+            <div id="explanation-error" class="explanation-error"
+                style="display: none;">
+
+                <h3>Unable to generate explanation</h3>
+
+                <p id="error-message">
+                    Something went wrong while preparing your explanation.
+                </p>
+
+                <button id="retry-explanation" class="secondary-button">
+                    Try Again
+                </button>
+
+            </div>
+
+
+            <!-- GENERATED EXPLANATION -->
+
+            <div id="explanation-result" class="explanation-result"
+                style="display: none;">
+
+                <!-- SECTION 1 -->
+
+                <article class="explanation-card">
+
+                    <h3>Understanding Your Prediction</h3>
+
+                    <div id="result-summary" class="explanation-text"></div>
+
+                </article>
+
+
+                <!-- SECTION 2 -->
+
+                <article class="explanation-card">
+
+                    <h3>Interpreting Your Result</h3>
+
+                    <div id="result-interpretation" class="explanation-text"></div>
+
+                </article>
+
+
+                <!-- SECTION 3 -->
+
+                <article class="explanation-card">
+
+                    <h3>Contributing Factors</h3>
+
+                    <div id="contributing-factors" class="explanation-text"></div>
+
+                </article>
+
+
+                <!-- SECTION 4 -->
+
+                <article class="explanation-card">
+
+                    <h3>Clinical Context</h3>
+
+                    <div id="clinical-context" class="explanation-text"></div>
+
+                </article>
+
+
+                <!-- SECTION 5 -->
+
+                <article class="explanation-card">
+
+                    <h3>Important Limitations</h3>
+
+                    <div id="result-limitations" class="explanation-text"></div>
+
+                </article>
+
+
+                <!-- SECTION 6 -->
+
+                <article class="explanation-card">
+
+                    <h3>Suggested Next Steps</h3>
+
+                    <div id="recommended-next-steps" class="explanation-text"></div>
+
+                </article>
+
+            </div>
+
+        </section>
+
+
+        <!-- MEDICAL DISCLAIMER -->
+
+        <section class="understand-disclaimer" id="understand-disclaimer" style="display: none;">
+
+            <h3>Important Medical Disclaimer</h3>
+
+            <p>
+                HosPred provides an experimental machine learning-based
+                estimate and does not provide a medical diagnosis.
+                Its predictions may be inaccurate and should not replace
+                professional medical evaluation or clinical judgement.
+                Always discuss your results with a qualified healthcare
+                professional.
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <!-- ==========================================
+         JAVASCRIPT
+    =========================================== -->
+
+    <script src="/static/js/understand.js"></script>
+    <script src="/static/js/navbar.js"></script>
+</body>
+<footer>
+    <div class="foot-container">
+
+        <div class="footer-brand">
+            <h3>Hos<span>Pred.</span></h3>
+            <p>
+                AI-powered hospital readmission prediction
+                for research and informational purposes.
+            </p>
+        </div>
+
+        <div class="footer-bottom">
+            <p>
+                &copy; 2026 HosPred. All rights reserved.
+            </p>
+
+            <p>
+                Designed using our frontend development skills, with AI tools assisting in the development process.
+            </p>
+        </div>
+
+        <div class="footer-disclaimer">
+            <p>
+                Predictions are experimental and should not replace
+                professional medical judgment or clinical decisions.
+            </p>
+        </div>
+
+    </div>
+</footer>
+
+</html>

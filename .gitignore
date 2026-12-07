@@ -31,8 +31,8 @@ data/*
 *.parquet
 
 # Model artefacts
-models/*.joblib
-models/*.pkl
+# models/*.joblib
+# models/*.pkl
 
 # IDE and OS files
 .vscode/
@@ -44,3 +44,7 @@ desktop.ini
 # Logs and temp
 *.log
 tmp/
+
+.env
+__pycache__/
+*.pyc

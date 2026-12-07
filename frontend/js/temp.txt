@@ -1,0 +1,5311 @@
+I will send my app and JS Files wait see what's the wrong
+
+
+import os
+from pathlib import Path
+
+import json
+from backend.database import get_db_connection
+
+import joblib
+import pandas as pd
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, ConfigDict
+
+from fastapi.middleware.cors import CORSMiddleware
+from typing import Optional
+
+# This is for Advice Generation!
+from groq import Groq
+
+# Reportlab for PDF generation
+
+from io import BytesIO
+from html import escape
+
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, StreamingResponse, RedirectResponse
+
+from fastapi.responses import JSONResponse
+
+from fastapi.responses import StreamingResponse
+
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle
+)
+
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.platypus import PageBreak
+
+# For Passwrod Hashing
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError, VerificationError
+
+import secrets
+import hashlib
+
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Request, Response
+
+
+password_hasher = PasswordHasher()
+
+# ==========================================
+# SESSION CONFIGURATION
+# ==========================================
+
+SESSION_DURATION_MINUTES = 15
+
+SESSION_COOKIE_NAME = "hos_pred_session"
+
+SESSION_COOKIE_SECURE = False  # Local development
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "lax"
+
+DEVICE_COOKIE_NAME = "hos_pred_device"
+DEVICE_COOKIE_MAX_AGE = 30 * 24 * 60 * 60  # 30 days
+
+# ==========================================
+# 1. MODEL CONFIGURATION
+# ==========================================
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+MODEL_PATH = Path(
+    os.getenv(
+        "MODEL_PATH",
+        str(PROJECT_ROOT / "models" / "readmission.1.0.1.pkl")
+    )
+)
+
+if not MODEL_PATH.exists():
+    raise FileNotFoundError(
+        f"Model file not found: {MODEL_PATH}"
+    )
+
+artifact = joblib.load(MODEL_PATH)
+
+model = artifact["model"]
+threshold = float(artifact["threshold"])
+
+print("Model loaded successfully!")
+print("Model path:", MODEL_PATH)
+print("Classification threshold:", threshold)
+
+
+# ==========================================
+# 2. FASTAPI APPLICATION
+# ==========================================
+
+app = FastAPI(
+    title="Hospital Readmission Prediction API",
+    description=(
+        "API for experimental prediction of "
+        "30-day hospital readmission risk."
+    ),
+    version="1.0.0"
+)
+
+# ==========================================
+# FRONTEND CONFIGURATION
+# ==========================================
+
+FRONTEND_DIR = PROJECT_ROOT / "frontend"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="static"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://127.0.0.1:5500",
+        "https://gills-establish-anew.ngrok-free.dev"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+
+# ==========================================
+# 3. PATIENT INPUT SCHEMA
+# ==========================================
+
+class PatientInput(BaseModel):
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Patient details (not ML features)
+    patient_name: str
+    patient_age: str
+    patient_gender: str
+
+    # Numerical features
+    time_in_hospital: int | None
+    num_lab_procedures: int | None
+    num_procedures: int | None
+    num_medications: int | None
+    number_outpatient: int | None
+    number_emergency: int | None
+    number_inpatient: int | None
+    number_diagnoses: int | None
+
+    # Categorical features
+    # gender: str | None
+    age: str | None
+    medical_specialty: str | None
+
+    admission_type_id: int | None
+    discharge_disposition_id: int | None
+    admission_source_id: int | None
+
+    max_glu_serum: str | None
+    A1Cresult: str | None
+    change: str | None
+    diabetesMed: str | None
+
+    is_private: bool = False
+    analysis_password: Optional[str] = None
+
+class AdviceRequest(BaseModel):
+    analysis_id: int
+
+
+class AnalysisVerification(BaseModel):
+    analysis_id: int
+    password: str
+
+class AnalysisNameUpdate(BaseModel):
+
+    analysis_name: str
+
+class AnalysisPrivacyUpdate(BaseModel):
+
+    is_private: bool
+    new_password: Optional[str] = None
+
+class DeviceRegistration(BaseModel):
+    owner_name: str
+    owner_password: str    
+
+# ==========================================
+# 4. HOME ENDPOINT
+# ==========================================
+
+@app.get("/")
+def serve_home(request: Request):
+
+    try:
+        get_current_device(request)
+
+        return FileResponse(FRONTEND_DIR / "index.html")
+
+    except HTTPException:
+        return RedirectResponse(
+            url="/device-registration",
+            status_code=303
+        )
+
+
+# ==========================================
+# 5. HEALTH CHECK ENDPOINT
+# ==========================================
+
+@app.get("/health")
+def health_check():
+
+    return {
+        "status": "healthy",
+        "model_loaded": model is not None
+    }
+
+
+# ==========================================
+# 6. MODEL INFORMATION ENDPOINT
+# ==========================================
+
+@app.get("/model-info")
+def model_info():
+
+    return {
+        "model_name": "Balanced Logistic Regression",
+        "prediction_target": "30-day readmission",
+        "input_features": 18,
+        "classification_threshold": threshold
+    }
+
+
+# ==========================================
+# 7. PREDICTION ENDPOINT
+# ==========================================
+
+@app.get("/predict")
+def predict_page():
+    
+    return FileResponse(
+        FRONTEND_DIR / "new-analysis.html"
+    )
+
+@app.post("/predict")
+async def predict_readmission(
+    patient: PatientInput,
+    request: Request,
+    response: Response
+):
+
+    # Get the registered device making this analysis
+    device = get_current_device(request)
+
+    device_id = device["id"]
+
+    connection = None
+    cursor = None
+
+    if patient.is_private:
+
+        if not patient.analysis_password:
+            raise HTTPException(
+                status_code=400,
+                detail="A password is required for private analysis."
+            )
+
+        if len(patient.analysis_password) < 8:
+            raise HTTPException(
+                status_code=400,
+                detail="Password must contain at least 8 characters."
+            )
+
+    else:
+
+        if patient.analysis_password:
+            raise HTTPException(
+                status_code=400,
+                detail="A password should only be provided for private analysis."
+            )
+
+    try:
+
+        patient_data = patient.model_dump(
+            exclude={
+                "patient_name",
+                "patient_age",
+                "patient_gender",
+                "is_private",
+                "analysis_password"
+            }
+        )
+
+        patient_data["gender"] = patient.patient_gender
+
+        # Convert patient input into a DataFrame
+        input_data = pd.DataFrame(
+            [patient_data]
+        )
+
+        # Generate readmission probability
+        probability = model.predict_proba(
+            input_data
+        )[0][1]
+
+        # Apply selected classification threshold
+        prediction = int(probability >= threshold)
+
+        prediction_label = (
+            "Predicted readmission"
+            if prediction == 1
+            else "No predicted readmission"
+        )
+
+        percentage = round(float(probability) * 100, 2)
+
+        connection = get_db_connection()
+
+        password_hash = (
+            hash_analysis_password(patient.analysis_password)
+            if patient.is_private
+            else None
+        )
+        
+        # Generate owner token for analysis management
+        owner_token = generate_session_token()
+
+        owner_token_hash = hash_session_token(owner_token)
+
+        cursor = connection.cursor()
+
+        query = """
+            INSERT INTO prediction_history (
+                patient_name,
+                patient_age,
+                patient_gender,
+                patient_data,
+                readmission_probability,
+                readmission_percentage,
+                prediction,
+                prediction_label,
+                classification_threshold,
+                is_private,
+                password_hash,
+                owner_token_hash,
+                device_id
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
+
+        values = (
+            patient.patient_name,
+            patient.patient_age,
+            patient.patient_gender,
+            json.dumps(patient_data),
+            float(probability),
+            percentage,
+            prediction,
+            prediction_label,
+            threshold,
+            patient.is_private,
+            password_hash,
+            owner_token_hash,
+            device_id
+        )
+
+        cursor.execute(query, values)
+
+        analysis_id = cursor.lastrowid
+
+        response.set_cookie(
+            key=f"hos_pred_owner_{analysis_id}",
+            value=owner_token,
+            max_age=365 * 24 * 60 * 60,
+            httponly=True,
+            secure=SESSION_COOKIE_SECURE,
+            samesite=SESSION_COOKIE_SAMESITE,
+            path="/"
+        )
+
+        # ==========================================
+        # CREATE ACCESS SESSION FOR PRIVATE ANALYSIS
+        # ==========================================
+
+        if patient.is_private:
+
+            session_token = generate_session_token()
+
+            token_hash = hash_session_token(session_token)
+
+            expires_at = get_session_expiry()
+
+            cursor.execute("""
+                INSERT INTO analysis_access_sessions (
+                    analysis_id,
+                    token_hash,
+                    expires_at
+                )
+                VALUES (%s, %s, %s)
+            """, (
+                analysis_id,
+                token_hash,
+                expires_at
+            ))
+
+            # Set the session cookie
+            response.set_cookie(
+                key=f"hos_pred_session_{analysis_id}",
+                value=session_token,
+                max_age=SESSION_DURATION_MINUTES * 60,
+                httponly=SESSION_COOKIE_HTTPONLY,
+                secure=SESSION_COOKIE_SECURE,
+                samesite=SESSION_COOKIE_SAMESITE,
+                path="/"
+            )
+
+        connection.commit()
+
+        return {
+            "analysis_id": analysis_id,
+            "patient_name": patient.patient_name,
+            "patient_age": patient.patient_age,
+            "patient_gender": patient.patient_gender,
+            "readmission_probability": round(
+                float(probability), 4
+            ),
+            "readmission_percentage": percentage,
+            "prediction": prediction,
+            "prediction_label": prediction_label,
+            "classification_threshold": round(
+                threshold, 4
+            )
+        }
+
+    except Exception as error:
+
+        if connection:
+            connection.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Prediction failed: {str(error)}"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+
+# ==========================================
+# 8. GET INDIVIDUAL ANALYSIS
+# ==========================================
+
+@app.get("/dashboard")
+def dashboard_page():
+
+    return FileResponse(
+        FRONTEND_DIR / "predict.html"
+    )
+
+@app.get("/analysis/{analysis_id}")
+def get_analysis(analysis_id: int,
+                 request: Request
+                ):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # Verify analysis access
+        verify_analysis_session(
+            analysis_id,
+            request
+        )
+
+        # 1. Connect to MySQL
+        connection = get_db_connection()
+
+        # 2. Create dictionary cursor
+        cursor = connection.cursor(dictionary=True)
+
+        # 3. Fetch analysis using its ID
+        query = """
+            SELECT
+                id,
+                analysis_name,
+                patient_name,
+                patient_age,
+                patient_gender,
+                patient_data,
+                readmission_probability,
+                readmission_percentage,
+                prediction,
+                prediction_label,
+                classification_threshold,
+                is_private,
+                ai_advice,
+                advice_model,
+                created_at
+            FROM prediction_history
+            WHERE id = %s
+        """
+
+        cursor.execute(query, (analysis_id,))
+
+        result = cursor.fetchone()
+
+        # 4. Check whether analysis exists
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found"
+            )
+
+        # 5. Convert JSON data into Python dictionary
+        if isinstance(result["patient_data"], str):
+            result["patient_data"] = json.loads(
+                result["patient_data"]
+            )
+
+        # 6. Return saved analysis
+        return result
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unable to retrieve analysis: {str(error)}"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+
+@app.post("/generate-advice")
+def generate_advice(advice_request: AdviceRequest,
+                    http_request: Request
+                ):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # Verify analysis access
+        verify_analysis_session(
+            advice_request.analysis_id,
+            http_request
+        )
+        
+        # 1. Connect to database
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # 2. Retrieve prediction and previously saved advice
+        query = """
+            SELECT prediction, ai_advice, advice_model
+            FROM prediction_history
+            WHERE id = %s
+        """
+
+        cursor.execute(query, (advice_request.analysis_id,))
+        result = cursor.fetchone()
+
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found"
+            )
+
+        # 3. If advice already exists, return it
+        if result["ai_advice"] and result["ai_advice"].strip():
+
+            return {
+                "analysis_id": advice_request.analysis_id,
+                "advice": result["ai_advice"],
+                "model": result["advice_model"],
+                "cached": True
+            }
+
+        # 4. Check API key only when generation is needed
+        api_key = os.getenv("GROQ_API_KEY")
+
+        if not api_key:
+            raise HTTPException(
+                status_code=500,
+                detail="Groq API key is not configured"
+            )
+
+        prediction = int(result["prediction"])
+
+        model_output = (
+            "The experimental model classified this result as "
+            "readmission predicted."
+            if prediction == 1
+            else
+            "The experimental model classified this result as "
+            "no readmission predicted."
+        )
+
+        # 5. Initialize Groq
+        client = Groq(api_key=api_key)
+
+        model_name = os.getenv(
+            "GROQ_MODEL",
+            "openai/gpt-oss-20b"
+        )
+
+        # 6. Generate patient-friendly guidance
+        completion = client.chat.completions.create(
+            model=model_name,
+            messages=[
+                {
+                    "role": "system",
+                    "content": """
+                        You are a patient-friendly health education assistant.
+
+                        Your task is to explain an experimental hospital readmission
+                        prediction in a summarized but meaningful way.
+
+                        STRICT OUTPUT REQUIREMENTS:
+
+                        - Write EXACTLY 2 paragraphs.
+                        - Each paragraph must contain 3-4 complete sentences.
+                        - Each paragraph must provide useful information.
+                        - Separate the paragraphs using a blank line.
+                        - Use Markdown **bold** to highlight important phrases.
+                        - Never return just a disclaimer or a single sentence.
+
+                        PARAGRAPH 1:
+                        Explain what the model's prediction means in simple language.
+                        Clarify that the prediction is an experimental estimate and
+                        does not confirm whether readmission will happen.
+
+                        PARAGRAPH 2:
+                        Provide general, practical guidance such as following discharge
+                        instructions, attending scheduled follow-ups, and communicating
+                        health concerns to the healthcare provider.
+
+                        SAFETY RULES:
+                        - Do not diagnose any medical condition.
+                        - Do not prescribe or suggest changing medication.
+                        - Do not invent patient symptoms or medical history.
+                        - Do not claim that readmission is certain or impossible.
+                        - If symptoms become new or worse, advise contacting a
+                        healthcare professional promptly.
+
+                        Use simple, professional, reassuring English.
+                        Return only the two paragraphs.
+                        """
+                },
+                {
+                    "role": "user",
+                    "content": f"""
+                    Model output:
+                    {model_output}
+
+                    Write short, general patient guidance
+                    explaining this result.
+                    """
+                }
+            ],
+            temperature=0.3,
+            max_completion_tokens=700
+        )
+
+        # 7. Extract generated guidance
+        advice = (
+            completion.choices[0].message.content or ""
+        ).strip()
+
+        if not advice:
+            print("Groq returned an empty response.")
+            print("Finish reason:", completion.choices[0].finish_reason)
+            print("Full response:", completion)
+
+            raise ValueError("Empty guidance response")
+
+        advice = advice.strip()
+
+        # 8. Save advice in the database
+        update_query = """
+            UPDATE prediction_history
+            SET ai_advice = %s,
+                advice_model = %s
+            WHERE id = %s
+        """
+
+        cursor.execute(
+            update_query,
+            (advice, model_name, advice_request.analysis_id)
+        )
+
+        connection.commit()
+
+        # 9. Return newly generated advice
+        return {
+            "analysis_id": advice_request.analysis_id,
+            "advice": advice,
+            "model": model_name,
+            "cached": False
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        if connection:
+            connection.rollback()
+
+        print("Groq advice error:", str(error))
+
+        raise HTTPException(
+            status_code=503,
+            detail="Patient guidance is temporarily unavailable. "
+                   "Your saved analysis is still available."
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# ==========================================
+# 9. GET ALL PREDICTION HISTORY
+# ==========================================
+
+print("Result page exists:", (FRONTEND_DIR / "analysis-result.html").exists())
+print("Result page path:", FRONTEND_DIR / "analysis-result.html")
+@app.get("/analysis-result")
+async def analysis_result_page():
+
+    return FileResponse(
+        FRONTEND_DIR / "analysis-result.html"
+    )
+
+
+
+
+@app.get("/history")
+def get_prediction_history(request: Request):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # ==========================================
+        # 1. IDENTIFY THE REGISTERED DEVICE
+        # ==========================================
+
+        device = get_current_device(request)
+
+        device_id = device["id"]
+
+        # ==========================================
+        # 2. CONNECT TO DATABASE
+        # ==========================================
+
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # ==========================================
+        # 3. FETCH ONLY THIS DEVICE'S ANALYSES
+        # ==========================================
+
+        query = """
+            SELECT
+                id,
+                analysis_name,
+                patient_name,
+                patient_age,
+                patient_gender,
+                readmission_percentage,
+                prediction,
+                prediction_label,
+                is_private,
+                created_at
+            FROM prediction_history
+            WHERE device_id = %s
+            ORDER BY created_at DESC
+        """
+
+        cursor.execute(query, (device_id,))
+
+        results = cursor.fetchall()
+
+        return results
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unable to retrieve prediction history: {str(error)}"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# ==========================================
+# 10. DELETE PREDICTION HISTORY
+# ==========================================
+
+@app.delete("/history/{analysis_id}")
+def delete_prediction_history(analysis_id: int):
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        query = """
+            DELETE FROM prediction_history
+            WHERE id = %s
+        """
+
+        cursor.execute(query, (analysis_id,))
+
+        # Check whether a record was actually deleted
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis record not found"
+            )
+
+        connection.commit()
+
+        return {
+            "message": "Analysis deleted successfully",
+            "analysis_id": analysis_id
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        if connection:
+            connection.rollback()
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unable to delete analysis: {str(error)}"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+
+@app.get("/analysis-stats")
+def get_analysis_stats():
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        query = """
+            SELECT
+                COUNT(*) AS total_analyses,
+
+                SUM(CASE
+                    WHEN prediction = 1 THEN 1
+                    ELSE 0
+                END) AS predicted_count,
+
+                SUM(CASE
+                    WHEN prediction = 0 THEN 1
+                    ELSE 0
+                END) AS not_predicted_count
+
+            FROM prediction_history
+        """
+
+        cursor.execute(query)
+
+        result = cursor.fetchone()
+
+        return result
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unable to retrieve analysis statistics: {str(error)}"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+
+@app.get("/analysis/{analysis_id}/download")
+def download_analysis_pdf(analysis_id: int,
+                          request: Request
+                        ):
+
+    connection = None
+    cursor = None
+
+    # ==========================================
+    # 1. CATEGORY MAPPINGS
+    # ==========================================
+
+    admission_types = {
+        1: "Emergency",
+        2: "Urgent",
+        3: "Elective",
+        4: "Newborn",
+        5: "Not Available",
+        6: "NULL",
+        7: "Trauma Center",
+        8: "Not Mapped"
+    }
+
+    discharge_disposition_types = {
+        1: "Discharged to Home",
+        2: "Transferred to Another Hospital",
+        3: "Transferred to Skilled Nursing Facility",
+        4: "Transferred to Intermediate Care",
+        5: "Discharged to Another Facility",
+        6: "Home with Home Health Service",
+        7: "Left Against Medical Advice",
+        8: "Discharged to Home (Other)",
+        9: "Admitted as an Inpatient",
+        10: "Neonate Discharged",
+        11: "Expired",
+        12: "Still a Patient",
+        13: "Hospice",
+        14: "Hospice (Medical Facility)",
+        15: "Discharged to Another Facility",
+        16: "Unknown",
+        17: "Not Mapped",
+        18: "Transferred to Another Facility",
+        19: "Expired",
+        20: "Expired",
+        21: "Unknown"
+    }
+
+    admission_source_types = {
+        1: "Physician Referral",
+        2: "Clinic Referral",
+        3: "HMO Referral",
+        4: "Transfer from Hospital",
+        5: "Transfer from Skilled Nursing Facility",
+        6: "Transfer from Another Healthcare Facility",
+        7: "Emergency Room",
+        8: "Court / Law Enforcement",
+        9: "Not Available",
+        10: "Transfer from Hospital",
+        11: "Normal Delivery",
+        12: "Premature Delivery",
+        13: "Sick Baby",
+        14: "Extramural Birth",
+        15: "Not Available",
+        17: "Unknown",
+        18: "Transfer from Another Facility",
+        19: "Readmission",
+        20: "Unknown",
+        21: "Unknown",
+        22: "Transfer from Another Hospital",
+        23: "Born Inside Hospital",
+        24: "Born Outside Hospital",
+        25: "Transfer from Ambulatory Surgery Center",
+        26: "Transfer from Hospice"
+    }
+
+    try:
+
+        # Verify analysis access
+        verify_analysis_session(
+            analysis_id,
+            request
+        )
+
+        # ==========================================
+        # 2. FETCH ANALYSIS FROM DATABASE
+        # ==========================================
+
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT *
+            FROM prediction_history
+            WHERE id = %s
+            """,
+            (analysis_id,)
+        )
+
+        result = cursor.fetchone()
+
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found"
+            )
+
+        # Decode JSON patient data
+        patient_data = result.get("patient_data")
+
+        if isinstance(patient_data, str):
+            patient_data = json.loads(patient_data)
+
+        if not isinstance(patient_data, dict):
+            patient_data = {}
+
+        # ==========================================
+        # 3. HELPER FUNCTIONS
+        # ==========================================
+
+        def safe_value(value):
+
+            if value is None or value == "":
+                return "Not available"
+
+            return str(value)
+
+        def category_value(value, mapping):
+
+            if value is None or value == "":
+                return "Not available"
+
+            try:
+                category_id = int(float(value))
+                return mapping.get(category_id, "Unknown")
+
+            except (ValueError, TypeError):
+                return "Unknown"
+
+        def percentage_value(value, is_probability=False):
+
+            if value is None or value == "":
+                return "Not available"
+
+            try:
+                number = float(value)
+
+                if is_probability:
+                    number *= 100
+
+                return f"{number:.2f}%"
+
+            except (ValueError, TypeError):
+                return "Not available"
+
+        # ==========================================
+        # 4. PDF DOCUMENT CONFIGURATION
+        # ==========================================
+
+        pdf_buffer = BytesIO()
+
+        document = SimpleDocTemplate(
+            pdf_buffer,
+            pagesize=A4,
+            rightMargin=10 * mm,
+            leftMargin=10 * mm,
+            topMargin=10 * mm,
+            bottomMargin=23 * mm
+        )
+
+        styles = getSampleStyleSheet()
+
+        # ==========================================
+        # 5. DOCUMENT STYLES
+        # ==========================================
+
+        title_style = ParagraphStyle(
+            "HosPredTitle",
+            parent=styles["Title"],
+            fontName="Helvetica-Bold",
+            fontSize=17,
+            leading=20,
+            alignment=TA_CENTER,
+            textColor=colors.HexColor("#2476A8"),
+            spaceAfter=15
+        )
+
+        subtitle_style = ParagraphStyle(
+            "ReportSubtitle",
+            parent=styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=10,
+            leading=13,
+            textColor=colors.black,
+            spaceAfter=2
+        )
+
+        small_subtitle_style = ParagraphStyle(
+            "SmallSubtitle",
+            parent=styles["Normal"],
+            fontSize=7,
+            leading=9,
+            textColor=colors.black,
+            spaceAfter=20
+        )
+
+        patient_name_style = ParagraphStyle(
+            "PatientName",
+            parent=styles["Normal"],
+            fontName="Helvetica",
+            fontSize=19,
+            leading=23,
+            textColor=colors.black,
+            spaceAfter=10
+        )
+
+        section_style = ParagraphStyle(
+            "SectionHeading",
+            parent=styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=10,
+            leading=13,
+            textColor=colors.black,
+            spaceBefore=12,
+            spaceAfter=8
+        )
+
+        table_header_style = ParagraphStyle(
+            "TableHeader",
+            parent=styles["Normal"],
+            fontName="Helvetica",
+            fontSize=8,
+            leading=10,
+            textColor=colors.HexColor("#46658F")
+        )
+
+        table_label_style = ParagraphStyle(
+            "TableLabel",
+            parent=styles["Normal"],
+            fontName="Helvetica",
+            fontSize=8,
+            leading=10,
+            textColor=colors.black
+        )
+
+        table_value_style = ParagraphStyle(
+            "TableValue",
+            parent=styles["Normal"],
+            fontName="Helvetica-Oblique",
+            fontSize=8,
+            leading=10,
+            textColor=colors.black
+        )
+
+        advice_style = ParagraphStyle(
+            "AdviceStyle",
+            parent=styles["Normal"],
+            fontName="Helvetica-Oblique",
+            fontSize=9,
+            leading=13,
+            textColor=colors.black,
+            spaceAfter=8
+        )
+
+        # ==========================================
+        # 6. TABLE CREATION FUNCTION
+        # ==========================================
+
+        def create_table(data, has_header=True):
+
+            formatted_data = []
+
+            for row_index, row in enumerate(data):
+
+                formatted_row = []
+
+                for column_index, value in enumerate(row):
+
+                    if has_header and row_index == 0:
+
+                        formatted_row.append(
+                            Paragraph(
+                                escape(str(value)),
+                                table_header_style
+                            )
+                        )
+
+                    elif column_index == 0:
+
+                        formatted_row.append(
+                            Paragraph(
+                                escape(str(value)),
+                                table_label_style
+                            )
+                        )
+
+                    else:
+
+                        formatted_row.append(
+                            Paragraph(
+                                escape(str(value)),
+                                table_value_style
+                            )
+                        )
+
+                formatted_data.append(formatted_row)
+
+            table = Table(
+                formatted_data,
+                colWidths=[95 * mm, 95 * mm],
+                hAlign="LEFT"
+            )
+
+            table.setStyle(TableStyle([
+
+                # Header background
+                (
+                    "BACKGROUND",
+                    (0, 0),
+                    (-1, 0),
+                    colors.HexColor("#B4C8E6")
+                ),
+
+                # Body background
+                (
+                    "BACKGROUND",
+                    (0, 1 if has_header else 0),
+                    (-1, -1),
+                    colors.HexColor("#F1F1F1")
+                ),
+
+                # Borders
+                (
+                    "GRID",
+                    (0, 0),
+                    (-1, -1),
+                    0.4,
+                    colors.HexColor("#BDBDBD")
+                ),
+
+                # Cell padding
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+
+                # Vertical alignment
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE")
+
+            ]))
+
+            return table
+
+        # ==========================================
+        # 7. FOOTER / DISCLAIMER
+        # ==========================================
+
+        def add_footer(canvas, doc):
+
+            if canvas.getPageNumber() >= 2:
+
+                canvas.saveState()
+
+                canvas.setFont("Helvetica-BoldOblique", 6.5)
+
+                canvas.drawString(
+                    10 * mm,
+                    12 * mm,
+                    "Disclaimer:"
+                )
+
+                canvas.setFont("Helvetica-Oblique", 6.5)
+
+                canvas.drawString(
+                    28 * mm,
+                    12 * mm,
+                    "This report contains experimental machine learning predictions for informational purposes only."
+                )
+
+                canvas.drawString(
+                    10 * mm,
+                    8 * mm,
+                    "It is not a confirmed medical diagnosis. Consult a qualified healthcare professional for medical decisions."
+                )
+
+                canvas.restoreState()
+
+        # ==========================================
+        # 8. BUILD REPORT CONTENT
+        # ==========================================
+
+        story = []
+
+        # ------------------------------------------
+        # REPORT HEADING
+        # ------------------------------------------
+
+        story.append(
+            Paragraph("HosPred", title_style)
+        )
+
+        story.append(
+            Paragraph(
+                "Hospital Readmission Analysis Report by HosPred",
+                subtitle_style
+            )
+        )
+
+        story.append(
+            Paragraph(
+                "(Created for project purposes)",
+                small_subtitle_style
+            )
+        )
+
+        # ------------------------------------------
+        # PATIENT NAME
+        # ------------------------------------------
+
+        story.append(
+            Paragraph(
+                escape(safe_value(result.get("patient_name"))),
+                patient_name_style
+            )
+        )
+
+        # ------------------------------------------
+        # PATIENT INFORMATION
+        # ------------------------------------------
+
+        story.append(
+            Paragraph(
+                "Patient information",
+                section_style
+            )
+        )
+
+        patient_info = [
+            ["Attribute", "Information"],
+
+            [
+                "Age",
+                safe_value(result.get("patient_age"))
+            ],
+
+            [
+                "Gender",
+                safe_value(result.get("patient_gender"))
+            ],
+
+            [
+                "Analysis ID",
+                safe_value(result.get("id"))
+            ],
+
+            [
+                "Analysed on",
+                safe_value(result.get("created_at"))
+            ]
+        ]
+
+        story.append(create_table(patient_info))
+
+        # ------------------------------------------
+        # PREDICTION RESULTS
+        # ------------------------------------------
+
+        story.append(
+            Paragraph(
+                "Prediction Results",
+                section_style
+            )
+        )
+
+        probability = result.get("readmission_percentage")
+
+        if probability is not None:
+
+            probability_display = percentage_value(
+                probability
+            )
+
+        else:
+
+            probability_display = percentage_value(
+                result.get("readmission_probability"),
+                is_probability=True
+            )
+
+        threshold_display = percentage_value(
+            result.get("classification_threshold"),
+            is_probability=True
+        )
+
+        prediction_info = [
+            ["Attribute", "Information"],
+
+            [
+                "Readmission Probability",
+                probability_display
+            ],
+
+            [
+                "Classification Threshold",
+                threshold_display
+            ]
+        ]
+
+        story.append(create_table(prediction_info))
+
+        # ------------------------------------------
+        # HOSPITALIZED DATA
+        # ------------------------------------------
+
+        story.append(
+            Paragraph(
+                "Hospitalized Data",
+                section_style
+            )
+        )
+
+        hospitalized_data = [
+
+            [
+                "Age Group",
+                safe_value(patient_data.get("age"))
+            ],
+
+            [
+                "Medication Change",
+                safe_value(patient_data.get("change"))
+            ],
+
+            [
+                "Gender",
+                safe_value(patient_data.get("gender"))
+            ],
+
+            [
+                "HbA1c Result",
+                safe_value(patient_data.get("A1Cresult"))
+            ],
+
+            [
+                "Diabetes Medication",
+                safe_value(patient_data.get("diabetesMed"))
+            ],
+
+            [
+                "Maximum Glucose Serum",
+                safe_value(patient_data.get("max_glu_serum"))
+            ],
+
+            [
+                "Number of Procedures",
+                safe_value(patient_data.get("num_procedures"))
+            ],
+
+            [
+                "Number of Medications",
+                safe_value(patient_data.get("num_medications"))
+            ],
+
+            [
+                "Number of Diagnoses",
+                safe_value(patient_data.get("number_diagnoses"))
+            ],
+
+            [
+                "Number of Emergency Visits",
+                safe_value(patient_data.get("number_emergency"))
+            ],
+
+            [
+                "Number of Inpatient",
+                safe_value(patient_data.get("number_inpatient"))
+            ],
+
+            [
+                "Number of Days in Hospital",
+                safe_value(patient_data.get("time_in_hospital"))
+            ],
+
+            [
+                "Admission Type",
+                category_value(
+                    patient_data.get("admission_type_id"),
+                    admission_types
+                )
+            ],
+
+            [
+                "Medical Speciality",
+                safe_value(patient_data.get("medical_specialty"))
+            ],
+
+            [
+                "Number of outpatient visits",
+                safe_value(patient_data.get("number_outpatient"))
+            ],
+
+            [
+                "Number of Lab Procedures",
+                safe_value(patient_data.get("num_lab_procedures"))
+            ],
+
+            [
+                "Admission Source Type",
+                category_value(
+                    patient_data.get("admission_source_id"),
+                    admission_source_types
+                )
+            ],
+
+            [
+                "Discharge Disposition Type",
+                category_value(
+                    patient_data.get("discharge_disposition_id"),
+                    discharge_disposition_types
+                )
+            ]
+        ]
+
+        # ------------------------------------------
+        # PAGE 1: FIRST 12 HOSPITALIZED FIELDS
+        # ------------------------------------------
+
+        first_page_hospital_data = [
+            ["Attribute", "Information"]
+        ] + hospitalized_data[:12]
+
+        story.append(
+            create_table(first_page_hospital_data)
+        )
+
+        # ==========================================
+        # PAGE 2
+        # ==========================================
+
+        story.append(PageBreak())
+
+        # ------------------------------------------
+        # REMAINING HOSPITALIZED FIELDS
+        # ------------------------------------------
+
+        remaining_hospital_data = hospitalized_data[12:]
+
+        story.append(
+            create_table(
+                remaining_hospital_data,
+                has_header=False
+            )
+        )
+
+        # ------------------------------------------
+        # AI GENERATED GUIDANCE
+        # ------------------------------------------
+
+        story.append(
+            Paragraph(
+                "Patient Guidance (AI Generated)",
+                section_style
+            )
+        )
+
+        advice = result.get("ai_advice")
+
+        if advice:
+
+            advice = escape(str(advice))
+
+            paragraphs = advice.split("\n\n")
+
+            for paragraph in paragraphs:
+
+                paragraph = paragraph.strip()
+
+                if paragraph:
+
+                    story.append(
+                        Paragraph(
+                            paragraph.replace("\n", "<br/>"),
+                            advice_style
+                        )
+                    )
+
+        else:
+
+            story.append(
+                Paragraph(
+                    "No AI-generated guidance available.",
+                    advice_style
+                )
+            )
+
+        # ==========================================
+        # 9. GENERATE PDF
+        # ==========================================
+
+        document.build(
+            story,
+            onFirstPage=add_footer,
+            onLaterPages=add_footer
+        )
+
+        pdf_buffer.seek(0)
+
+        return StreamingResponse(
+            pdf_buffer,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition":
+                    f'attachment; filename="HosPred_Analysis_{analysis_id}.pdf"'
+            }
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unable to generate PDF: {str(error)}"
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+@app.get("/verification-details/{analysis_id}")
+def get_verification_details(analysis_id: int):
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                patient_name,
+                patient_age,
+                patient_gender,
+                created_at,
+                is_private
+            FROM prediction_history
+            WHERE id = %s
+        """, (analysis_id,))
+
+        result = cursor.fetchone()
+
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found."
+            )
+
+        if not result["is_private"]:
+            raise HTTPException(
+                status_code=400,
+                detail="This analysis does not require verification."
+            )
+
+        return {
+            "patient_name": result["patient_name"],
+            "patient_age": result["patient_age"],
+            "patient_gender": result["patient_gender"],
+            "created_at": result["created_at"]
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print("Verification details error:", str(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve verification details."
+        )
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+@app.get("/verify")
+def verification_page():
+
+    return FileResponse(
+        FRONTEND_DIR / "password-verify.html"
+    )
+
+# ==========================================
+# ANALYSIS PASSWORD VERIFICATION
+# ==========================================
+
+@app.post("/verify-analysis")
+def verify_analysis(
+    verification: AnalysisVerification,
+    response: Response
+):
+
+    connection = None
+    cursor = None
+
+    analysis_id = verification.analysis_id
+    password = verification.password
+
+    # Each analysis gets its own cookie
+    cookie_name = f"hos_pred_session_{analysis_id}"
+
+    try:
+
+        # 1. Connect to MySQL
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # 2. Retrieve password information
+        cursor.execute(
+            """
+            SELECT id, is_private, password_hash
+            FROM prediction_history
+            WHERE id = %s
+            """,
+            (analysis_id,)
+        )
+
+        result = cursor.fetchone()
+
+        # 3. Check whether analysis exists
+        if result is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found."
+            )
+
+        # 4. Check whether analysis is private
+        if not result["is_private"]:
+            raise HTTPException(
+                status_code=400,
+                detail="This analysis does not require password verification."
+            )
+
+        # 5. Check whether a password hash exists
+        if not result["password_hash"]:
+            raise HTTPException(
+                status_code=403,
+                detail="Password protection is not properly configured."
+            )
+
+        # 6. Verify password using Argon2
+        if not verify_analysis_password(
+            password,
+            result["password_hash"]
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail="Incorrect password. Please try again."
+            )
+
+        # 7. Generate a secure session token
+        session_token = generate_session_token()
+
+        token_hash = hash_session_token(
+            session_token
+        )
+
+        # 8. Calculate fixed expiration time
+        expires_at = get_session_expiry()
+
+        # 9. Store hashed session token in MySQL
+        cursor.execute(
+            """
+            INSERT INTO analysis_access_sessions (
+                analysis_id,
+                token_hash,
+                expires_at
+            )
+            VALUES (%s, %s, %s)
+            """,
+            (
+                analysis_id,
+                token_hash,
+                expires_at
+            )
+        )
+
+        connection.commit()
+
+        # 10. Create HTTP-only session cookie
+        response.set_cookie(
+            key=cookie_name,
+            value=session_token,
+            max_age=SESSION_DURATION_MINUTES * 60,
+            httponly=SESSION_COOKIE_HTTPONLY,
+            secure=SESSION_COOKIE_SECURE,
+            samesite=SESSION_COOKIE_SAMESITE,
+            path="/"
+        )
+
+        # 11. Return successful verification
+        return {
+            "success": True,
+            "message": "Password verified successfully.",
+            "analysis_id": analysis_id,
+            "redirect_url": (
+                f"/analysis-result?id={analysis_id}"
+            )
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        if connection:
+            connection.rollback()
+
+        print("Verification error:", str(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to verify analysis password."
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+# ============================
+# Password Part
+#==============================
+
+def hash_analysis_password(password: str) -> str:
+    return password_hasher.hash(password)
+
+
+def verify_analysis_password(password: str, password_hash: str) -> bool:
+    try:
+        return password_hasher.verify(password_hash, password)
+    except (VerifyMismatchError, VerificationError):
+        return False
+
+
+# ==========================================
+# SESSION HELPER FUNCTIONS
+# ==========================================
+
+def generate_session_token() -> str:
+
+    return secrets.token_urlsafe(32)
+
+
+def hash_session_token(token: str) -> str:
+
+    return hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
+
+
+def get_session_expiry():
+
+    return datetime.now(timezone.utc).replace(
+        tzinfo=None
+    ) + timedelta(
+        minutes=SESSION_DURATION_MINUTES
+    )
+
+
+# ==========================================
+# ANALYSIS SESSION AUTHORIZATION
+# ==========================================
+
+def verify_analysis_session(
+    analysis_id: int,
+    request: Request
+):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # 1. Connect to database
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # 2. Check whether analysis exists and is private
+        cursor.execute(
+            """
+            SELECT id, is_private
+            FROM prediction_history
+            WHERE id = %s
+            """,
+            (analysis_id,)
+        )
+
+        analysis = cursor.fetchone()
+
+        if analysis is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found."
+            )
+
+        # 3. Public analyses do not require verification
+        if not analysis["is_private"]:
+            return True
+
+        # 4. Get analysis-specific session cookie
+        cookie_name = f"hos_pred_session_{analysis_id}"
+
+        session_token = request.cookies.get(cookie_name)
+
+        if not session_token:
+            raise HTTPException(
+                status_code=401,
+                detail="Password verification required."
+            )
+
+        # 5. Hash the received token
+        token_hash = hash_session_token(session_token)
+
+        # 6. Check whether session exists and is valid
+        cursor.execute(
+            """
+            SELECT id
+            FROM analysis_access_sessions
+            WHERE analysis_id = %s
+              AND token_hash = %s
+              AND expires_at > UTC_TIMESTAMP()
+            """,
+            (
+                analysis_id,
+                token_hash
+            )
+        )
+
+        session = cursor.fetchone()
+
+        if session is None:
+            raise HTTPException(
+                status_code=401,
+                detail="Your access session has expired. Please verify again."
+            )
+
+        # 7. Authorization successful
+        return True
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        print("Session authorization error:", str(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to verify analysis access."
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+def get_current_device(request: Request):
+
+    # 1. Read device token from HTTP-only cookie
+    device_token = request.cookies.get(DEVICE_COOKIE_NAME)
+
+    if not device_token:
+        raise HTTPException(
+            status_code=401,
+            detail="Device registration required."
+        )
+
+    # 2. Hash the received token
+    device_token_hash = hashlib.sha256(
+        device_token.encode("utf-8")
+    ).hexdigest()
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+
+        # 3. Find the registered device
+        cursor.execute(
+            """
+            SELECT id, owner_name, owner_password_hash
+            FROM registered_devices
+            WHERE device_token_hash = %s
+            """,
+            (device_token_hash,)
+        )
+
+        device = cursor.fetchone()
+
+        if not device:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid device. Please register again."
+            )
+
+        # 4. Return authenticated device details
+        return device
+
+    finally:
+        cursor.close()
+        connection.close()
+
+# ==========================================
+# DEVICE AUTHENTICATION MIDDLEWARE
+# ==========================================
+
+@app.middleware("http")
+async def device_authentication_middleware(request: Request, call_next):
+
+    path = request.url.path
+
+    # 1. ALLOW ROUTES REQUIRED FOR REGISTRATION
+    public_paths = [
+        "/device-registration",
+        "/register-device",
+        "/device-status",
+        "/favicon.ico",
+
+        "/docs",
+        "/openapi.json",
+        "/redoc"
+    ]
+
+    if path in public_paths:
+        return await call_next(request)
+
+    # 2. ALLOW FRONTEND STATIC FILES
+    if path.startswith("/static"):
+        return await call_next(request)
+
+    # 3. ALLOW CORS PREFLIGHT REQUESTS
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
+    # 4. VERIFY REGISTERED DEVICE
+    try:
+        get_current_device(request)
+
+    except HTTPException:
+
+        # Browser page navigation → registration page
+        accepts_html = "text/html" in request.headers.get("accept", "")
+
+        if accepts_html and request.method == "GET":
+            return RedirectResponse(
+                url="/device-registration",
+                status_code=303
+            )
+
+        # API request → unauthorized response
+        return JSONResponse(
+            status_code=401,
+            content={
+                "detail": "Device registration required."
+            }
+        )
+
+    # 5. DEVICE VERIFIED → CONTINUE
+    return await call_next(request)
+
+# ==========================================
+# RE-ANALYSE EXISTING PATIENT
+# ==========================================
+
+@app.post("/analysis/{analysis_id}/reanalyze")
+async def reanalyze_analysis(
+    analysis_id: int,
+    request: Request,
+    response: Response
+):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # ==========================================
+        # 1. VERIFY ACCESS TO ORIGINAL ANALYSIS
+        # ==========================================
+
+        verify_analysis_session(
+            analysis_id,
+            request
+        )
+
+        # ==========================================
+        # 2. RETRIEVE ORIGINAL ANALYSIS
+        # ==========================================
+
+        connection = get_db_connection()
+
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT
+                id,
+                patient_name,
+                patient_age,
+                patient_gender,
+                patient_data,
+                is_private,
+                password_hash
+            FROM prediction_history
+            WHERE id = %s
+            """,
+            (analysis_id,)
+        )
+
+        original_analysis = cursor.fetchone()
+
+        if original_analysis is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Original analysis not found."
+            )
+
+        # ==========================================
+        # 3. EXTRACT ORIGINAL PATIENT DATA
+        # ==========================================
+
+        patient_data = original_analysis["patient_data"]
+
+        if isinstance(patient_data, str):
+            patient_data = json.loads(patient_data)
+
+        if not isinstance(patient_data, dict):
+            raise ValueError(
+                "Original patient data is invalid."
+            )
+
+        # ==========================================
+        # 4. RUN PREDICTION USING EXISTING MODEL
+        # ==========================================
+
+        input_data = pd.DataFrame(
+            [patient_data]
+        )
+
+        probability = model.predict_proba(
+            input_data
+        )[0][1]
+
+        prediction = int(
+            probability >= threshold
+        )
+
+        prediction_label = (
+            "Predicted readmission"
+            if prediction == 1
+            else "No predicted readmission"
+        )
+
+        percentage = round(
+            float(probability) * 100,
+            2
+        )
+
+        # ==========================================
+        # 5. PRESERVE ORIGINAL PRIVACY SETTINGS
+        # ==========================================
+
+        is_private = bool(
+            original_analysis["is_private"]
+        )
+
+        password_hash = (
+            original_analysis["password_hash"]
+            if is_private
+            else None
+        )
+
+        # ==========================================
+        # 6. INSERT NEW ANALYSIS RECORD
+        # ==========================================
+
+        cursor.execute(
+            """
+            INSERT INTO prediction_history (
+                patient_name,
+                patient_age,
+                patient_gender,
+                patient_data,
+                readmission_probability,
+                readmission_percentage,
+                prediction,
+                prediction_label,
+                classification_threshold,
+                is_private,
+                password_hash
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                original_analysis["patient_name"],
+                original_analysis["patient_age"],
+                original_analysis["patient_gender"],
+                json.dumps(patient_data),
+                float(probability),
+                percentage,
+                prediction,
+                prediction_label,
+                threshold,
+                is_private,
+                password_hash
+            )
+        )
+
+        new_analysis_id = cursor.lastrowid
+
+        # ==========================================
+        # 7. CREATE NEW SESSION FOR PRIVATE ANALYSIS
+        # ==========================================
+
+        if is_private:
+
+            session_token = generate_session_token()
+
+            token_hash = hash_session_token(
+                session_token
+            )
+
+            expires_at = get_session_expiry()
+
+            cursor.execute(
+                """
+                INSERT INTO analysis_access_sessions (
+                    analysis_id,
+                    token_hash,
+                    expires_at
+                )
+                VALUES (%s, %s, %s)
+                """,
+                (
+                    new_analysis_id,
+                    token_hash,
+                    expires_at
+                )
+            )
+
+            # Create a separate cookie for the new analysis
+            response.set_cookie(
+                key=f"hos_pred_session_{new_analysis_id}",
+                value=session_token,
+                max_age=SESSION_DURATION_MINUTES * 60,
+                httponly=SESSION_COOKIE_HTTPONLY,
+                secure=SESSION_COOKIE_SECURE,
+                samesite=SESSION_COOKIE_SAMESITE,
+                path="/"
+            )
+
+        # ==========================================
+        # 8. COMMIT DATABASE TRANSACTION
+        # ==========================================
+
+        connection.commit()
+
+        # ==========================================
+        # 9. RETURN NEW ANALYSIS DETAILS
+        # ==========================================
+
+        return {
+            "success": True,
+            "message": "Analysis completed successfully.",
+            "original_analysis_id": analysis_id,
+            "analysis_id": new_analysis_id,
+            "patient_name": original_analysis["patient_name"],
+            "readmission_probability": round(
+                float(probability), 4
+            ),
+            "readmission_percentage": percentage,
+            "prediction": prediction,
+            "prediction_label": prediction_label,
+            "classification_threshold": round(
+                threshold, 4
+            ),
+            "is_private": is_private
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        if connection:
+            connection.rollback()
+
+        print("Re-analysis error:", str(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to re-analyse this patient."
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+
+# ==========================================
+# RENAME EXISTING ANALYSIS
+# ==========================================
+
+@app.put("/analysis/{analysis_id}/name")
+def rename_analysis(
+    analysis_id: int,
+    data: AnalysisNameUpdate,
+    request: Request
+):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # ==========================================
+        # 1. VERIFY ACCESS TO ANALYSIS
+        # ==========================================
+
+        verify_analysis_session(
+            analysis_id,
+            request
+        )
+
+        # ==========================================
+        # 2. VALIDATE NEW ANALYSIS NAME
+        # ==========================================
+
+        new_name = data.analysis_name.strip()
+
+        if not new_name:
+            raise HTTPException(
+                status_code=400,
+                detail="Analysis name cannot be empty."
+            )
+
+        if len(new_name) > 150:
+            raise HTTPException(
+                status_code=400,
+                detail="Analysis name cannot exceed 150 characters."
+            )
+
+        # ==========================================
+        # 3. CONNECT TO DATABASE
+        # ==========================================
+
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        # ==========================================
+        # 4. UPDATE ANALYSIS NAME
+        # ==========================================
+
+        cursor.execute(
+            """
+            UPDATE prediction_history
+            SET analysis_name = %s
+            WHERE id = %s
+            """,
+            (
+                new_name,
+                analysis_id
+            )
+        )
+
+        # ==========================================
+        # 5. VERIFY RECORD EXISTS
+        # ==========================================
+
+        if cursor.rowcount == 0:
+
+            cursor.execute(
+                """
+                SELECT id
+                FROM prediction_history
+                WHERE id = %s
+                """,
+                (analysis_id,)
+            )
+
+            if cursor.fetchone() is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Analysis not found."
+                )
+
+        # ==========================================
+        # 6. SAVE CHANGES
+        # ==========================================
+
+        connection.commit()
+
+        return {
+            "success": True,
+            "message": "Analysis renamed successfully.",
+            "analysis_id": analysis_id,
+            "analysis_name": new_name
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        if connection:
+            connection.rollback()
+
+        print("Rename analysis error:", str(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to rename analysis."
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+# ==========================================
+# CHANGE ANALYSIS PRIVACY
+# ==========================================
+
+@app.put("/analysis/{analysis_id}/privacy")
+def update_analysis_privacy(
+    analysis_id: int,
+    data: AnalysisPrivacyUpdate,
+    request: Request,
+    response: Response
+):
+
+    connection = None
+    cursor = None
+
+    try:
+
+        # ==========================================
+        # 1. CONNECT TO DATABASE
+        # ==========================================
+
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # Lock the analysis record while updating it
+        cursor.execute(
+            """
+            SELECT
+                id,
+                is_private,
+                owner_token_hash
+            FROM prediction_history
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (analysis_id,)
+        )
+
+        analysis = cursor.fetchone()
+
+        if analysis is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Analysis not found."
+            )
+
+        currently_private = bool(analysis["is_private"])
+
+        # ==========================================
+        # 2. CHECK WHETHER PRIVACY ACTUALLY CHANGES
+        # ==========================================
+
+        if currently_private == data.is_private:
+            raise HTTPException(
+                status_code=400,
+                detail="Analysis already has this privacy setting."
+            )
+
+        # ==========================================
+        # 3. PRIVATE → PUBLIC
+        # ==========================================
+
+        if currently_private and not data.is_private:
+
+            # Verify existing private analysis session
+            verify_analysis_session(
+                analysis_id,
+                request
+            )
+
+            cursor.execute(
+                """
+                UPDATE prediction_history
+                SET
+                    is_private = 0,
+                    password_hash = NULL
+                WHERE id = %s
+                """,
+                (analysis_id,)
+            )
+
+            # Revoke all existing access sessions
+            cursor.execute(
+                """
+                DELETE FROM analysis_access_sessions
+                WHERE analysis_id = %s
+                """,
+                (analysis_id,)
+            )
+
+            connection.commit()
+
+            # Remove the private session cookie
+            response.delete_cookie(
+                key=f"hos_pred_session_{analysis_id}",
+                path="/",
+                httponly=SESSION_COOKIE_HTTPONLY,
+                secure=SESSION_COOKIE_SECURE,
+                samesite=SESSION_COOKIE_SAMESITE
+            )
+
+            return {
+                "success": True,
+                "analysis_id": analysis_id,
+                "is_private": False,
+                "message": "Analysis is now public."
+            }
+
+        # ==========================================
+        # 4. PUBLIC → PRIVATE
+        # ==========================================
+
+        if not currently_private and data.is_private:
+
+            # Retrieve owner token from HTTP-only cookie
+            owner_token = request.cookies.get(
+                f"hos_pred_owner_{analysis_id}"
+            )
+
+            if not owner_token:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Owner verification required."
+                )
+
+            stored_owner_hash = analysis["owner_token_hash"]
+
+            if not stored_owner_hash:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Owner verification is not available for this analysis."
+                )
+
+            supplied_owner_hash = hash_session_token(owner_token)
+
+            if not secrets.compare_digest(
+                stored_owner_hash,
+                supplied_owner_hash
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Invalid owner verification."
+                )
+
+            # Validate the new analysis password
+            if not data.new_password:
+                raise HTTPException(
+                    status_code=400,
+                    detail="A new password is required."
+                )
+
+            if len(data.new_password) < 8:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Password must contain at least 8 characters."
+                )
+
+            # Hash the new password using Argon2
+            password_hash = hash_analysis_password(
+                data.new_password
+            )
+
+            # Update privacy and password
+            cursor.execute(
+                """
+                UPDATE prediction_history
+                SET
+                    is_private = 1,
+                    password_hash = %s
+                WHERE id = %s
+                """,
+                (
+                    password_hash,
+                    analysis_id
+                )
+            )
+
+            # ==========================================
+            # 5. CREATE NEW ACCESS SESSION
+            # ==========================================
+
+            session_token = generate_session_token()
+
+            token_hash = hash_session_token(
+                session_token
+            )
+
+            expires_at = get_session_expiry()
+
+            cursor.execute(
+                """
+                DELETE FROM analysis_access_sessions
+                WHERE analysis_id = %s
+                """,
+                (analysis_id,)
+            )
+
+            cursor.execute(
+                """
+                INSERT INTO analysis_access_sessions (
+                    analysis_id,
+                    token_hash,
+                    expires_at
+                )
+                VALUES (%s, %s, %s)
+                """,
+                (
+                    analysis_id,
+                    token_hash,
+                    expires_at
+                )
+            )
+
+            connection.commit()
+
+            # Set the new private session cookie
+            response.set_cookie(
+                key=f"hos_pred_session_{analysis_id}",
+                value=session_token,
+                max_age=SESSION_DURATION_MINUTES * 60,
+                httponly=SESSION_COOKIE_HTTPONLY,
+                secure=SESSION_COOKIE_SECURE,
+                samesite=SESSION_COOKIE_SAMESITE,
+                path="/"
+            )
+
+            return {
+                "success": True,
+                "analysis_id": analysis_id,
+                "is_private": True,
+                "message": "Analysis is now private."
+            }
+
+    except HTTPException:
+        if connection:
+            connection.rollback()
+        raise
+
+    except Exception as error:
+
+        if connection:
+            connection.rollback()
+
+        print("Privacy update error:", str(error))
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update analysis privacy."
+        )
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+@app.post("/register-device")
+def register_device(data: DeviceRegistration, response: Response):
+
+    # 1. Validate owner name
+    owner_name = data.owner_name.strip()
+
+    if not owner_name or len(owner_name) > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Enter a valid owner name."
+        )
+
+    # 2. Validate ownership password
+    if len(data.owner_password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Ownership password must contain at least 8 characters."
+        )
+
+    # 3. Generate a unique device token
+    device_token = secrets.token_urlsafe(32)
+
+    # 4. Hash the device token
+    device_token_hash = hashlib.sha256(
+        device_token.encode("utf-8")
+    ).hexdigest()
+
+    # 5. Hash the ownership password using Argon2
+    owner_password_hash = password_hasher.hash(
+        data.owner_password
+    )
+
+    connection = get_db_connection()
+    cursor = connection.cursor()
+
+    try:
+
+        # 6. Save device details in MySQL
+        cursor.execute(
+            """
+            INSERT INTO registered_devices
+            (
+                owner_name,
+                device_token_hash,
+                owner_password_hash
+            )
+            VALUES (%s, %s, %s)
+            """,
+            (
+                owner_name,
+                device_token_hash,
+                owner_password_hash
+            )
+        )
+
+        connection.commit()
+
+        # 7. Set the device token as an HTTP-only cookie
+        response.set_cookie(
+            key=DEVICE_COOKIE_NAME,
+            value=device_token,
+            httponly=True,
+            secure=SESSION_COOKIE_SECURE,
+            samesite=SESSION_COOKIE_SAMESITE,
+            max_age=DEVICE_COOKIE_MAX_AGE,
+            path="/"
+        )
+
+        return {
+            "message": "Device registered successfully.",
+            "owner_name": owner_name
+        }
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        connection.close()
+
+@app.get("/device-status")
+def device_status(request: Request):
+
+    try:
+        device = get_current_device(request)
+
+        return {
+            "registered": True,
+            "owner_name": device["owner_name"]
+        }
+
+    except HTTPException:
+        return {
+            "registered": False,
+            "owner_name": None
+        }
+
+@app.get("/device-registration")
+def serve_device_registration():
+    return FileResponse(FRONTEND_DIR / "device-registration.html")
+
+-----------------------------------------------------------------------
+NEW ANALYSIS JS FILE
+-----------------------------------------------------------------------
+
+const API_URL = window.location.origin;
+
+const newAnalysis = document.getElementById("new-analysis");
+
+newAnalysis.addEventListener("click", () => {
+    window.location.href = "new-analysis.html";
+});
+
+
+// TASK 1: Store the explanations for each field
+
+const fieldInformation = {
+
+    "patient-name":
+        "Enter the patient's name. This is used only to identify the prediction record and is not sent to the ML model.",
+
+    "age":
+        "Select the patient's age range. The model uses categorical age groups rather than an exact age.",
+
+    "gender":
+        "Select the patient's recorded gender. Use the same category format as the model's training data.",
+
+    "medical_specialty":
+        "The medical specialty of the physician responsible for the patient's care. Use a category supported by your training dataset.",
+
+    "days-in-hospital":
+        "Total number of days the patient stayed in the hospital during this encounter.",
+
+    "lab-procedures":
+        "Total number of laboratory tests performed during the hospital encounter.",
+
+    "number-procedures":
+        "Total number of non-laboratory procedures performed during the encounter.",
+
+    "number-medications":
+        "Total number of distinct medications administered or prescribed during the encounter.",
+
+    "number-diagnoses":
+        "Total number of diagnoses recorded for the patient during the encounter.",
+
+    "admission-id":
+        "Numeric code representing the type of hospital admission. Enter the ID according to your dataset's mapping.",
+
+    "discharge-id":
+        "Numeric code representing the patient's discharge destination or disposition. Refer to your dataset's mapping.",
+
+    "admission-source":
+        "Numeric code identifying where the patient was referred or admitted from. Use the original dataset's mapping.",
+
+    "outpatient":
+        "Number of outpatient visits made by the patient in the period represented by your dataset.",
+
+    "emergency":
+        "Number of emergency visits made by the patient in the period represented by your dataset.",
+
+    "inpatient":
+        "Number of previous inpatient visits made by the patient in the period represented by your dataset.",
+
+    "glucose":
+        "The maximum glucose serum test result category recorded for the patient.",
+
+    "a1c":
+        "The HbA1c test result category, which represents the patient's average blood glucose level over approximately the previous 2–3 months.",
+
+    "med-change":
+        "Indicates whether the patient's diabetes medication dosage or type was changed during the encounter.",
+
+    "diabetes":
+        "Indicates whether the patient was prescribed diabetes medication."
+};
+
+
+// TASK 2: Select all information icons
+
+const infoIcons = document.querySelectorAll("[data-info]");
+
+
+// TASK 3: Display the correct tooltip on hover or keyboard focus
+
+infoIcons.forEach((icon) => {
+
+    const infoId = icon.dataset.info;
+
+    const message = fieldInformation[infoId];
+
+    // Skip if no explanation exists
+    if (!message) return;
+
+    // Create tooltip element
+    const tooltip = document.createElement("div");
+
+    tooltip.classList.add("info-tooltip");
+
+    tooltip.textContent = message;
+
+    // Add tooltip inside its respective icon
+    icon.appendChild(tooltip);
+
+    // Mouse hover
+    icon.addEventListener("mouseenter", () => {
+        icon.classList.add("show-tooltip");
+    });
+
+    icon.addEventListener("mouseleave", () => {
+        icon.classList.remove("show-tooltip");
+    });
+
+    // Keyboard accessibility
+    icon.setAttribute("tabindex", "0");
+    icon.setAttribute("aria-label", message);
+
+    icon.addEventListener("focus", () => {
+        icon.classList.add("show-tooltip");
+    });
+
+    icon.addEventListener("blur", () => {
+        icon.classList.remove("show-tooltip");
+    });
+
+});
+
+
+const advancedToggle = document.getElementById("advanced-toggle");
+const advancedFields = document.getElementById("advanced-fields");
+
+advancedToggle.addEventListener("click", () => {
+
+    const isExpanded = advancedToggle.getAttribute("aria-expanded") === "true";
+
+    // TASK 1: Toggle the visibility of advanced fields
+    advancedFields.hidden = isExpanded;
+
+    // TASK 2: Update the button text
+    advancedToggle.textContent = isExpanded
+        ? `Advanced Analysis`
+        : `Hide Advanced Analysis`;
+
+    // TASK 3: Update accessibility state
+    advancedToggle.setAttribute("aria-expanded", String(!isExpanded));
+
+});
+
+// Prediction Info Gathering from Analysis Form
+
+const form = document.getElementById("analysis-form-submit");
+const submitButton = form.querySelector('button[type="submit"]');
+
+form.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    // Prevent multiple submissions
+    submitButton.disabled = true;
+
+    const originalButtonText = submitButton.textContent;
+    submitButton.textContent = "Analyzing...";
+
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+
+    // Convert visibility selection into backend format
+    data.is_private = data.visibility === "private";
+
+    // Remove visibility because FastAPI does not expect it
+    delete data.visibility;
+
+    // Send password only for private analysis
+    data.analysis_password = data.is_private
+        ? analysisPassword.value
+        : null;
+
+    // Remove confirmation password (backend doesn't need it)
+    delete data.confirm_password;
+
+    console.log("Collected form data:", data);
+
+    // Convert numeric fields from strings into numbers
+    const numericFields = [
+        "time_in_hospital",
+        "num_lab_procedures",
+        "num_procedures",
+        "num_medications",
+        "number_outpatient",
+        "number_emergency",
+        "number_inpatient",
+        "number_diagnoses",
+        "admission_type_id",
+        "discharge_disposition_id",
+        "admission_source_id"
+    ];
+
+    numericFields.forEach((field) => {
+        data[field] = data[field] === ""
+            ? null
+            : Number(data[field]);
+    });
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/predict`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify(data)
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+
+            if (Array.isArray(result.detail)) {
+
+                const errors = result.detail.map((error) => {
+                    return `${error.loc.join(" → ")}: ${error.msg}`;
+                });
+
+                throw new Error(errors.join("\n"));
+
+            }
+
+            throw new Error(
+                result.detail || "Analysis failed!"
+            );
+        }
+
+        console.log("Prediction:", result);
+
+        // Redirect to the individual analysis result
+        window.location.href =
+            `/analysis-result?id=${encodeURIComponent(result.analysis_id)}`;
+
+    } catch (error) {
+
+        console.error("Error:", error.message);
+        alert(error.message);
+
+        // Restore the button if something goes wrong
+        submitButton.disabled = false;
+        submitButton.textContent = originalButtonText;
+    }
+
+});
+
+// ==========================================
+// 1. PRIVATE ANALYSIS PASSWORD
+// ==========================================
+
+const publicOption = document.getElementById("public");
+const privateOption = document.getElementById("private");
+
+const privateDisplay = document.getElementById("private-display");
+
+const analysisPassword = document.getElementById("analysis_password");
+const confirmPassword = document.getElementById("confirm_password");
+
+const passwordMessage = document.getElementById("password-message");
+
+const analysisForm = document.getElementById("analysis-form-submit");
+
+
+// Show / Hide password section
+
+function updateVisibility() {
+
+    const isPrivate = privateOption.checked;
+
+    privateDisplay.hidden = !isPrivate;
+
+    analysisPassword.required = isPrivate;
+    confirmPassword.required = isPrivate;
+
+    if (!isPrivate) {
+
+        analysisPassword.value = "";
+        confirmPassword.value = "";
+
+        passwordMessage.textContent = "";
+
+    }
+
+}
+
+publicOption.addEventListener("change", updateVisibility);
+privateOption.addEventListener("change", updateVisibility);
+
+
+// Check password matching
+
+function validatePassword() {
+
+    if (!privateOption.checked) {
+        return true;
+    }
+
+    const password = analysisPassword.value;
+    const confirm = confirmPassword.value;
+
+    if (password.length < 8) {
+
+        passwordMessage.textContent =
+            "Password must contain at least 8 characters.";
+
+        return false;
+    }
+
+    if (password !== confirm) {
+
+        passwordMessage.textContent =
+            "Passwords do not match.";
+
+        return false;
+    }
+
+    passwordMessage.textContent = "Password confirmed.";
+
+    return true;
+}
+
+
+// Validate when the user submits the form
+
+analysisForm.addEventListener("submit", event => {
+
+    if (!validatePassword()) {
+
+        event.preventDefault();
+
+        privateDisplay.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+
+    }
+
+});
+
+
+// Initial state
+
+updateVisibility();
+
+
+const API_URL = "http://127.0.0.1:8000";
+
+// const params = new URLSearchParams(window.location.search);
+// const analysisId = params.get("id");
+
+function formatDate(dateValue) {
+
+    if (!dateValue) return "N/A";
+
+    const date = new Date(dateValue);
+
+    if (isNaN(date.getTime())) return "N/A";
+
+    return date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+    });
+
+}
+
+function updateElement(id, value) {
+    const element = document.getElementById(id);
+
+    if(element) {
+        element.textContent = 
+            value === null || value === undefined || value === "" ? "Not available" : value;
+    }
+}
+
+async function downloadResult(analysisId) {
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/analysis/${analysisId}/download`
+        );
+
+        if (!response.ok) {
+
+            const error = await response.json();
+
+            throw new Error(
+                error.detail || "Unable to download report"
+            );
+        }
+
+        const pdfBlob = await response.blob();
+
+        const downloadURL = URL.createObjectURL(pdfBlob);
+
+        const link = document.createElement("a");
+
+        link.href = downloadURL;
+        link.download = `HosPred_Analysis_${analysisId}.pdf`;
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(downloadURL);
+        }, 1000);
+
+    } catch (error) {
+
+        console.error("PDF Download Error:", error);
+
+        alert(error.message);
+    }
+}
+
+// ==========================================
+// 1. LOAD PREDICTION HISTORY
+// ==========================================
+
+async function loadPredictionHistory() {
+
+    const table = document.getElementById("prediction-table");
+
+    try {
+
+        const response = await fetch(`${API_URL}/history`);
+
+        if (!response.ok) {
+            throw new Error("Unable to load prediction history");
+        }
+
+        const history = await response.json();
+
+        // Clear existing table rows
+        table.innerHTML = "";
+
+        // Handle empty history
+        if (history.length === 0) {
+
+            table.innerHTML = `
+                <tr>
+                    <td colspan="10">No analysis records found.</td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        // Append each analysis to the dashboard
+        history.forEach((record, index) => {
+
+            const row = document.createElement("tr");
+            row.dataset.originalIndex = index;
+
+            row.dataset.probability = record.readmission_percentage;
+
+            const predictionStatus = String(record.prediction_label).toLowerCase();
+
+            row.dataset.status =
+                predictionStatus.includes("no") ||
+                predictionStatus.includes("not") ||
+                predictionStatus.includes("negative")
+                    ? "not-predicted"
+                    : "predicted";
+
+            console.log(
+                "Analysis ID:", record.id,
+                "Privacy:", record.is_private,
+                "Type:", typeof record.is_private
+            );
+
+            row.innerHTML = `
+                <td>${index + 1}</td>
+                <td class="analysis-name-cell">
+                    ${escapeHTML(record.analysis_name || `Analysis #${record.id}`)}
+                </td>
+                <td class="name">${escapeHTML(record.patient_name)} ${Date.now() - new Date(record.created_at).getTime() < 5 * 60 * 1000 ? '<span class="new">New</span>' : ''}</td>
+                <td>${escapeHTML(record.patient_age)}</td>
+                <td>${escapeHTML(record.patient_gender)}</td>
+                <td>${record.readmission_percentage}%</td>
+                <td>${escapeHTML(record.prediction_label)}</td>
+                <td>${escapeHTML(formatDate(record.created_at))}</td>
+                <td>
+                    ${
+                        Number(record.is_private) == 1
+                            ? `<svg title="Private Analysis" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16px" width="16px" fill="gray"><path d="M6,22q-0.82,0-1.41-0.59T4,20V10Q4,9.17 4.59,8.59T6,8H7V6Q7,3.92 8.46,2.46T12,1t3.54,1.46T17,6V8h1q0.82,0 1.41,0.59T20,10V20q0,0.82-0.59,1.41T18,22H6Zm0-2H18V10H6V20Zm7.41-3.59Q14,15.83 14,15t-0.59-1.41T12,13t-1.41,0.59Q10,14.18 10,15t0.59,1.41T12,17t1.41-0.59ZM9,8h6V6q0-1.25-0.88-2.13T12,3T9.88,3.88T9,6V8ZM6,20V10V20Z"/></svg>`
+                            : `<svg title="Public Analysis" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16px" width="16px" fill="gray"><path d="M8.1,21.21q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22q-2.07,0-3.9-0.79ZM11,19.95V18q-0.82,0-1.41-0.59T9,16V15L4.2,10.2q-0.08,0.45-0.14,0.9T4,12q0,3.03 1.99,5.3T11,19.95Zm6.9-2.55q1.02-1.13 1.56-2.51T20,12q0-2.45-1.36-4.48Q17.28,5.5 15,4.6V5q0,0.82-0.59,1.41T13,7H11V9q0,0.42-0.29,0.71T10,10H8v2h6q0.43,0 0.71,0.29T15,13v3h1q0.65,0 1.18,0.39T17.9,17.4Z"/></svg>`
+                    }
+                </td>
+                <td>
+                    <div class="action-group">
+
+                        <button
+                            class="view-button"
+                            data-analysis-id="${record.id}">
+                            View Analysis
+                        </button>
+
+                        <button
+                            class="dropdown-toggle"
+                            aria-label="More actions"
+                            aria-expanded="false"
+                            data-analysis-id="${record.id}">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="15px" width="15px" fill="currentColor"><path d="M12,15.38l-6-6l1.4-1.4L12,12.55l4.6-4.58L18,9.38l-6,6Z"/></svg>
+                        </button>
+
+                        <div class="action-dropdown">
+
+                            <button
+                                class="analysis-link-button"
+                                data-analysis-id="${record.id}"
+                                data-is-private="${Number(record.is_private) === 1}">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M7.95,21q-2.05,0-3.5-1.45T3,16.05q0-1 0.38-1.9t1.08-1.6L7.8,9.23l1.4,1.4L5.85,13.98Q5.43,14.4 5.21,14.94T5,16.05q0,1.22 0.86,2.09T7.95,19q0.58,0 1.13-0.21t0.97-0.64l3.32-3.35l1.43,1.43l-3.35,3.32q-0.7,0.7-1.6,1.07T7.95,21Zm1.98-5.5L8.5,14.08L14.08,8.5L15.5,9.92L9.93,15.5Zm6.27-0.7l-1.4-1.42l3.35-3.33q0.42-0.42 0.63-0.95T18.98,8q0-1.25-0.85-2.13Q17.28,5 16.03,5q-0.58,0-1.11,0.21q-0.54,0.21-0.96,0.64L10.63,9.2L9.2,7.8l3.35-3.35q0.7-0.7 1.6-1.07T16.05,3q2.05,0 3.49,1.45t1.44,3.52q0,0.98-0.36,1.88t-1.06,1.6L16.2,14.8Z"/></svg>
+                                Analysis Link
+                            </button>
+                            <button
+                                class="rename-button"
+                                data-analysis-id="${record.id}"
+                                data-analysis-name="${escapeHTML(record.analysis_name || `Analysis #${record.id}`)}">
+
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 24 24"
+                                    height="18px"
+                                    width="18px"
+                                    fill="currentColor">
+                                    <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                </svg>
+
+                                Rename Analysis
+                            </button>
+                            <button
+                                class="download-button"
+                                data-analysis-id="${record.id}">
+                                ${
+
+                                    Number(record.is_private) == 1 ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M6,22q-0.82,0-1.41-0.59T4,20V10Q4,9.17 4.59,8.59T6,8H7V6Q7,3.92 8.46,2.46T12,1t3.54,1.46T17,6V8h1q0.82,0 1.41,0.59T20,10V20q0,0.82-0.59,1.41T18,22H6Zm0-2H18V10H6V20Zm7.41-3.59Q14,15.83 14,15t-0.59-1.41T12,13t-1.41,0.59Q10,14.18 10,15t0.59,1.41T12,17t1.41-0.59ZM9,8h6V6q0-1.25-0.88-2.13T12,3T9.88,3.88T9,6V8ZM6,20V10V20Z"/></svg>`: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M18,21l4-4l-1.4-1.4L19,17.2V13.02H17V17.2l-1.6-1.6L14,17l4,4Zm-4,3V22h8v2H14ZM6,20q-0.82,0-1.41-0.59T4,18V4Q4,3.17 4.59,2.59T6,2h7l6,6v3.02H17V9H12V4H6V18h6v2H6Zm0-2V11.02V9V4V18Z"/></svg>`
+
+                                }
+                                Download Report
+                            </button>
+                            <button
+                                class="delete-button"
+                                data-analysis-id="${record.id}">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6H4V4H9V3h6V4h5V6H19V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM9,17h2V8H9v9Zm4,0h2V8H13v9ZM7,6V19V6Z"/></svg>
+                                Delete Analysis
+                            </button>
+
+                        </div>
+
+                    </div>
+                </td>
+            `;
+
+            table.appendChild(row);
+
+            const newTag = row.querySelector(".new");
+
+            if (newTag) {
+
+                const elapsedTime = Date.now() - new Date(record.created_at).getTime();
+
+                const remainingTime = (5 * 60 * 1000) - elapsedTime;
+
+                setTimeout(() => {
+                    newTag.classList.add("hide");
+                }, remainingTime);
+
+            }
+
+            const totalAnalysis = document.querySelector("#history-table tbody").children.length;
+
+            document.getElementById("total-records").textContent = totalAnalysis;
+
+            loadAnalysisStats();
+
+        });
+
+    } catch (error) {
+
+        console.error("Dashboard error:", error);
+
+        table.innerHTML = `
+            <tr>
+                <td colspan="8">Unable to load analysis history.</td>
+            </tr>
+        `;
+
+    }
+}
+
+
+// ==========================================
+// 2. FORMAT DATE
+// ==========================================
+
+// function formatDate(dateValue) {
+
+//     if (!dateValue) return "N/A";
+
+//     const date = new Date(dateValue);
+
+//     if (Number.isNaN(date.getTime())) return "N/A";
+
+//     return date.toLocaleString();
+// }
+
+
+// ==========================================
+// 3. PREVENT HTML INJECTION
+// ==========================================
+
+function escapeHTML(value) {
+
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+
+}
+
+// ==========================================
+// 4. RENAME ANALYSIS DIALOG
+// ==========================================
+
+// Store the currently selected analysis
+let selectedAnalysisId = null;
+
+// Get dialog elements
+const renameOverlay = document.getElementById("rename-overlay");
+const renameForm = document.getElementById("rename-form");
+const renameInput = document.getElementById("analysis-name-input");
+
+const closeRenameButton = document.getElementById("close-rename");
+const cancelRenameButton = document.getElementById("cancel-rename");
+const saveRenameButton = document.getElementById("save-rename");
+
+
+// Open the dialog
+function openRenameDialog(analysisId, currentName) {
+
+    selectedAnalysisId = analysisId;
+
+    renameInput.value = currentName;
+
+    renameOverlay.classList.add("active");
+
+    renameInput.focus();
+}
+
+
+// Close the dialog
+function closeRenameDialog() {
+
+    renameOverlay.classList.remove("active");
+
+    renameForm.reset();
+
+    selectedAnalysisId = null;
+
+}
+
+
+// Close using buttons
+closeRenameButton.addEventListener("click", closeRenameDialog);
+
+cancelRenameButton.addEventListener("click", closeRenameDialog);
+
+
+// Close when clicking outside the dialog
+renameOverlay.addEventListener("click", event => {
+
+    if (event.target === renameOverlay) {
+        closeRenameDialog();
+    }
+
+});
+
+
+// Close using Escape
+document.addEventListener("keydown", event => {
+
+    if (
+        event.key === "Escape" &&
+        renameOverlay.classList.contains("active")
+    ) {
+        closeRenameDialog();
+    }
+
+});
+
+
+// Save renamed analysis
+renameForm.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    if (!selectedAnalysisId) return;
+
+    const newName = renameInput.value.trim();
+
+    if (!newName) {
+        alert("Please enter an analysis name.");
+        return;
+    }
+
+    if (newName.length > 150) {
+        alert("Analysis name cannot exceed 150 characters.");
+        return;
+    }
+
+    saveRenameButton.disabled = true;
+    saveRenameButton.textContent = "Saving...";
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/analysis/${encodeURIComponent(selectedAnalysisId)}/name`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    analysis_name: newName
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        // Handle password verification
+        if (response.status === 401) {
+
+            window.location.href =
+                `/verify?id=${encodeURIComponent(selectedAnalysisId)}`;
+
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error(
+                result.detail || "Unable to rename analysis."
+            );
+        }
+
+        // Update the corresponding dashboard row
+        const row = document.querySelector(
+            `.rename-button[data-analysis-id="${CSS.escape(String(selectedAnalysisId))}"]`
+        )?.closest("tr");
+
+        if (row) {
+
+            const nameCell = row.querySelector(".analysis-name-cell");
+
+            if (nameCell) {
+                nameCell.textContent = result.analysis_name || newName;
+            }
+
+            const renameButton = row.querySelector(".rename-button");
+
+            if (renameButton) {
+                renameButton.dataset.analysisName =
+                    result.analysis_name || newName;
+            }
+
+        }
+
+        closeRenameDialog();
+
+        alert("Analysis renamed successfully!");
+
+    } catch (error) {
+
+        console.error("Rename error:", error);
+
+        alert(error.message);
+
+    } finally {
+
+        saveRenameButton.disabled = false;
+        saveRenameButton.textContent = "Save Changes";
+
+    }
+
+});
+
+
+// ==========================================
+// 5. NEW ANALYSIS BUTTON
+// ==========================================
+
+document.getElementById("new-analysis").addEventListener("click", () => {
+
+    window.location.href = "/predict";
+
+});
+
+
+// ==========================================
+// 6. LOAD DASHBOARD
+// ==========================================
+
+loadPredictionHistory();
+
+
+// ==========================================
+// 7. DASHBOARD ACTIONS
+// ==========================================
+
+document.getElementById("prediction-table").addEventListener("click", async (event) => {
+    
+    const renameButton = event.target.closest(".rename-button");
+
+    const viewButton = event.target.closest(".view-button");
+
+    const downloadBtn = event.target.closest(".download-button");
+
+    const copyLinkBtn = event.target.closest(".analysis-link-button");
+
+    // Copy analysis page link
+    // Copy analysis page link
+    // Copy analysis page link
+    if (copyLinkBtn) {
+
+        const analysisId = copyLinkBtn.dataset.analysisId;
+        const isPrivate = copyLinkBtn.dataset.isPrivate === "true";
+
+        // Select the appropriate destination
+        const pagePath = isPrivate
+            ? "/verify"
+            : "/analysis-result";
+
+        const analysisURL =
+            `${window.location.origin}${pagePath}?id=${encodeURIComponent(analysisId)}`;
+
+        const originalContent = copyLinkBtn.innerHTML;
+
+        try {
+
+            await navigator.clipboard.writeText(analysisURL);
+
+            copyLinkBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    height="20px"
+                    width="20px"
+                    fill="var(--google-blue-2)">
+                    <path d="M9.55,18l-5.7-5.7l1.43-1.42l4.28,4.28l9.18-9.18L20.15,7.4L9.55,18Z"/>
+                </svg>
+                Link Copied
+            `;
+
+            copyLinkBtn.style.color = "var(--google-blue-2)";
+
+        } catch (error) {
+
+            console.error("Copy link error:", error);
+
+            alert("Unable to copy the analysis link.");
+
+        }
+
+        setTimeout(() => {
+            copyLinkBtn.innerHTML = originalContent;
+            copyLinkBtn.style.color = "";
+        }, 6000);
+
+        return;
+    }
+
+    // Download selected analysis
+    if (downloadBtn) {
+        const analysisId = downloadBtn.dataset.analysisId;
+
+        downloadResult(analysisId);
+        return;
+    }
+
+    if (viewButton) {
+
+        const analysisId = viewButton.dataset.analysisId;
+
+        window.location.href =
+            `/analysis-result?id=${encodeURIComponent(analysisId)}`;
+
+        return;
+    }
+
+    // Open Rename Analysis dialog
+    if (renameButton) {
+
+        const analysisId = renameButton.dataset.analysisId;
+
+        const currentName = renameButton.dataset.analysisName;
+
+        // Close the dropdown
+        const dropdown = renameButton
+            .closest(".action-dropdown");
+
+        dropdown.classList.remove("show");
+
+        const dropdownToggle = renameButton
+            .closest(".action-group")
+            .querySelector(".dropdown-toggle");
+
+        dropdownToggle.setAttribute("aria-expanded", "false");
+
+        // Open the existing rename dialog
+        openRenameDialog(analysisId, currentName);
+
+        return;
+    }
+
+    const dropdownButton = event.target.closest(".dropdown-toggle");
+
+    const deleteButton = event.target.closest(".delete-button");
+
+    // Open / Close dropdown
+    if (dropdownButton) {
+
+        const currentDropdown = dropdownButton
+            .parentElement
+            .querySelector(".action-dropdown");
+
+        // Close other dropdowns
+        document.querySelectorAll(".action-dropdown").forEach(dropdown => {
+            if (dropdown !== currentDropdown) {
+                dropdown.classList.remove("show");
+            }
+        });
+
+        document.querySelectorAll(".dropdown-toggle").forEach(button => {
+            if (button !== dropdownButton) {
+                button.setAttribute("aria-expanded", "false");
+            }
+        });
+
+        // Toggle current dropdown
+        currentDropdown.classList.toggle("show");
+
+        dropdownButton.setAttribute(
+            "aria-expanded",
+            String(currentDropdown.classList.contains("show"))
+        );
+
+        return;
+    }
+
+    // Delete selected analysis
+    if (deleteButton) {
+
+        const analysisId = deleteButton.dataset.analysisId;
+
+        const confirmed = confirm(
+            `Are you sure you want to delete Analysis #${analysisId}?\n\nThis action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        try {
+
+            const response = await fetch(
+                `${API_URL}/history/${analysisId}`,
+                {
+                    method: "DELETE"
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Deletion failed");
+            }
+
+            alert("Analysis deleted successfully!");
+
+            // Reload dashboard records
+            loadPredictionHistory();
+
+        } catch (error) {
+
+            console.error("Delete error:", error);
+
+            alert(error.message);
+
+        }
+
+    }
+
+});
+
+
+// Close dropdown when clicking outside
+document.addEventListener("click", event => {
+
+    if (event.target.closest(".action-group")) return;
+
+    document.querySelectorAll(".action-dropdown").forEach(dropdown => {
+        dropdown.classList.remove("show");
+    });
+
+    document.querySelectorAll(".dropdown-toggle").forEach(button => {
+        button.setAttribute("aria-expanded", "false");
+    });
+
+});
+
+async function loadAnalysisStats() {
+
+    const response = await fetch(`${API_URL}/analysis-stats`);
+
+    const data = await response.json();
+
+    // document.getElementById("total-analyses").textContent = data.total_analyses;
+    document.getElementById("predicted-count").textContent = data.predicted_count;
+    document.getElementById("not-predicted-count").textContent = data.not_predicted_count;
+}
+
+// ==========================================
+// 8. SEARCH AND FILTER PATIENTS
+// ==========================================
+
+const searchPatientsInput = document.getElementById("search-patients");
+const filterButton = document.getElementById("filter");
+const filterDropdown = document.getElementById("filter-dropdown");
+const predictionTable = document.getElementById("prediction-table");
+
+let currentFilter = "date-created";
+
+
+// Toggle dropdown
+filterButton.addEventListener("click", () => {
+
+    filterButton.classList.remove("selected");
+    filterDropdown.classList.toggle("show");
+
+});
+
+
+// Close dropdown when clicking outside
+document.addEventListener("click", event => {
+
+    if (!event.target.closest(".filter-container")) {
+        // filterButton.classList.toggle("selected");
+        filterDropdown.classList.remove("show");
+    }
+
+});
+
+
+// Select filter option
+filterDropdown.addEventListener("click", event => {
+
+    const button = event.target.closest("[data-filter]");
+
+    if (!button) return;
+
+    const selectedFilter = button.dataset.filter;
+
+    if (selectedFilter === "clear") {
+
+        currentFilter = "date-created";
+        searchPatientsInput.value = "";
+
+    } else {
+
+        currentFilter = selectedFilter;
+
+    }
+
+    filterButton.classList.remove("selected");
+    filterDropdown.classList.remove("show");
+
+    applyFilters();
+
+});
+
+
+// Search patients
+searchPatientsInput.addEventListener("input", () => {
+
+    applyFilters();
+
+});
+
+
+// Main filtering function
+function applyFilters() {
+
+    const searchValue = searchPatientsInput.value.toLowerCase().trim();
+
+    const rows = Array.from(
+        predictionTable.querySelectorAll("tr")
+    ).filter(row => row.id !== "no-search-results" &&
+                    !row.querySelector("td[colspan]"));
+
+
+    // Search and filter
+    let filteredRows = rows.filter(row => {
+
+        const patientData = row.textContent.toLowerCase();
+
+        const matchesSearch = patientData.includes(searchValue);
+
+        const status = row.dataset.status;
+
+        let matchesFilter = true;
+
+        if (currentFilter === "predicted") {
+            matchesFilter = status === "predicted";
+        }
+
+        else if (currentFilter === "not-predicted") {
+            matchesFilter = status === "not-predicted";
+        }
+
+        return matchesSearch && matchesFilter;
+
+    });
+
+
+    // Sort by probability
+    if (currentFilter === "ascending") {
+
+        filteredRows.sort((a, b) =>
+            Number(a.dataset.probability) - Number(b.dataset.probability)
+        );
+
+    }
+
+    else if (currentFilter === "descending") {
+
+        filteredRows.sort((a, b) =>
+            Number(b.dataset.probability) - Number(a.dataset.probability)
+        );
+
+    }
+
+    // Restore date-created order
+    else {
+
+        filteredRows.sort((a, b) =>
+            Number(a.dataset.originalIndex) - Number(b.dataset.originalIndex)
+        );
+
+    }
+
+
+    // Remove previous no-results message
+    document.getElementById("no-search-results")?.remove();
+
+
+    // Hide all original rows
+    rows.forEach(row => {
+        row.style.display = "none";
+    });
+
+
+    // Append matching rows in the correct order
+    filteredRows.forEach((row, index) => {
+
+        row.style.display = "";
+
+        row.cells[0].textContent = index + 1;
+
+        predictionTable.appendChild(row);
+
+    });
+
+
+    // Show empty message
+    if (filteredRows.length === 0) {
+
+        const noResultsRow = document.createElement("tr");
+
+        noResultsRow.id = "no-search-results";
+
+        noResultsRow.innerHTML = `
+            <td colspan="10" style="text-align: center;">
+                No matching patients found.
+            </td>
+        `;
+
+        predictionTable.appendChild(noResultsRow);
+
+    }
+
+}
+
+const API_URL = "http://127.0.0.1:8000";
+
+let currentAnalysisName = "Analysis";
+let currentAnalysisIsPrivate = 0;
+
+const params = new URLSearchParams(window.location.search);
+const analysisId = params.get("id");
+
+const admissionTypes = {
+    1: "Emergency",
+    2: "Urgent",
+    3: "Elective",
+    4: "Newborn",
+    5: "Not Available",
+    6: "NULL",
+    7: "Trauma Center",
+    8: "Not Mapped"
+};
+
+const dischargeDispositionTypes = {
+    1: "Discharged to Home",
+    2: "Transferred to Another Hospital",
+    3: "Transferred to Skilled Nursing Facility",
+    4: "Transferred to Intermediate Care",
+    5: "Discharged to Another Facility",
+    6: "Home with Home Health Service",
+    7: "Left Against Medical Advice",
+    8: "Discharged to Home (Other)",
+    9: "Admitted as an Inpatient",
+    10: "Neonate Discharged",
+    11: "Expired",
+    12: "Still a Patient",
+    13: "Hospice",
+    14: "Hospice (Medical Facility)",
+    15: "Discharged to Another Facility",
+    16: "Unknown",
+    17: "Not Mapped",
+    18: "Transferred to Another Facility",
+    19: "Expired",
+    20: "Expired",
+    21: "Unknown"
+};
+
+const admissionSourceTypes = {
+    1: "Physician Referral",
+    2: "Clinic Referral",
+    3: "HMO Referral",
+    4: "Transfer from Hospital",
+    5: "Transfer from Skilled Nursing Facility",
+    6: "Transfer from Another Healthcare Facility",
+    7: "Emergency Room",
+    8: "Court / Law Enforcement",
+    9: "Not Available",
+    10: "Transfer from Hospital",
+    11: "Normal Delivery",
+    12: "Premature Delivery",
+    13: "Sick Baby",
+    14: "Extramural Birth",
+    15: "Not Available",
+    17: "Unknown",
+    18: "Transfer from Another Facility",
+    19: "Readmission",
+    20: "Unknown",
+    21: "Unknown",
+    22: "Transfer from Another Hospital",
+    23: "Born Inside Hospital",
+    24: "Born Outside Hospital",
+    25: "Transfer from Ambulatory Surgery Center",
+    26: "Transfer from Hospice"
+};
+
+const adviceElement = document.getElementById("patient-advice");
+
+function formatDate(dateValue) {
+
+    if (!dateValue) return "N/A";
+
+    const date = new Date(dateValue);
+
+    if (isNaN(date.getTime())) return "N/A";
+
+    return date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+    });
+
+}
+
+function updateElement(id, value) {
+    const element = document.getElementById(id);
+
+    if(element) {
+        element.textContent = 
+            value === null || value === undefined || value === "" ? "Not available" : value;
+    }
+}
+
+async function loadAnalysis() {
+
+    if (!analysisId) {
+        alert("Analysis ID is missing!");
+        return;
+    }
+
+    try {
+
+        const response = await fetch(
+            `/analysis/${encodeURIComponent(analysisId)}`,
+            {
+                credentials: "same-origin"
+            }
+        );
+
+        console.log("Analysis API Status:", response.status);
+
+        if (response.status === 401) {
+            window.location.replace(
+                `/verify?id=${encodeURIComponent(analysisId)}`
+            );
+            return;
+        }
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Unable to load analysis");
+        }
+
+        currentAnalysisName = result.analysis_name || "Analysis";
+        currentAnalysisIsPrivate = Number(result.is_private);
+
+        const analysisNameDisplay =
+            document.getElementById("analysis-name-display");
+
+        if (analysisNameDisplay) {
+            analysisNameDisplay.textContent = currentAnalysisName ? currentAnalysisName : `Analysis#${analysisId}`;
+        }
+
+        const patientData = result.patient_data;
+
+        const isReadmissionPredicted =
+            Number(result.prediction) === 1;
+
+        console.log("Prediction value:", result.prediction);
+        console.log("Is readmission predicted:", isReadmissionPredicted);
+        console.log("Analysis result:", result);
+
+
+        // ==========================================
+        // 2. PATIENT DETAILS
+        // ==========================================
+
+        updateElement("patient-name", result.patient_name);
+        updateElement("patient-age", result.patient_age);
+        updateElement("patient-gender", result.patient_gender);
+        updateElement("patient-age-group", patientData.age);
+
+
+        // ==========================================
+        // 3. ADMISSION DETAILS
+        // ==========================================
+
+        updateElement(
+            "admission-type",
+            admissionTypes[patientData.admission_type_id] || "Unknown"
+        );
+
+        updateElement(
+            "discharge-disposition-id",
+            dischargeDispositionTypes[patientData.discharge_disposition_id] || "Unknown"
+        );
+
+        updateElement(
+            "admission-source",
+            admissionSourceTypes[patientData.admission_source_id] || "Unknown"
+        );
+
+
+        // ==========================================
+        // 4. HOSPITAL VISIT DETAILS
+        // ==========================================
+
+        updateElement("inpatient-visits", patientData.number_inpatient);
+        updateElement("outpatient-visits", patientData.number_outpatient);
+        updateElement("emergency-visits", patientData.number_emergency);
+
+
+        // ==========================================
+        // 5. ANALYSIS INFORMATION
+        // ==========================================
+
+        updateElement("analysis-id", result.id);
+
+        updateElement(
+            "analysis-date",
+            formatDate(result.created_at)
+        );
+
+        updateElement(
+            "created-display",
+            formatDate(result.created_at)
+        );
+
+        updateElement(
+            "analysis-type",
+            result.is_private == 1 ? "Private" : "Public"
+        );
+
+        updateElement(
+            "private-or-public",
+            result.is_private == 1 ? "Private" : "Public"
+        )
+
+        // ==========================================
+        // CHANGE PASSWORD VISIBILITY
+        // ==========================================
+
+        const changePasswordButton =
+            document.getElementById("change-password");
+
+        if (changePasswordButton) {
+            changePasswordButton.style.display =
+                Number(result.is_private) === 1 ? "flex" : "none";
+        }
+
+        const icon = document.querySelector("#icon-change");
+
+        if(result.is_private == 1) {
+            icon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16px" width="16px" fill="currentColor"><path d="M6,22q-0.82,0-1.41-0.59T4,20V10Q4,9.17 4.59,8.59T6,8H7V6Q7,3.92 8.46,2.46T12,1t3.54,1.46T17,6V8h1q0.82,0 1.41,0.59T20,10V20q0,0.82-0.59,1.41T18,22H6Zm0-2H18V10H6V20Zm7.41-3.59Q14,15.83 14,15t-0.59-1.41T12,13t-1.41,0.59Q10,14.18 10,15t0.59,1.41T12,17t1.41-0.59ZM9,8h6V6q0-1.25-0.88-2.13T12,3T9.88,3.88T9,6V8ZM6,20V10V20Z"/></svg>`
+        } else {
+            icon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16px" width="16px" fill="currentColor"><path d="M8.1,21.21q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22q-2.07,0-3.9-0.79ZM11,19.95V18q-0.82,0-1.41-0.59T9,16V15L4.2,10.2q-0.08,0.45-0.14,0.9T4,12q0,3.03 1.99,5.3T11,19.95Zm6.9-2.55q1.02-1.13 1.56-2.51T20,12q0-2.45-1.36-4.48Q17.28,5.5 15,4.6V5q0,0.82-0.59,1.41T13,7H11V9q0,0.42-0.29,0.71T10,10H8v2h6q0.43,0 0.71,0.29T15,13v3h1q0.65,0 1.18,0.39T17.9,17.4Z"/></svg>`
+        }
+
+
+        // ==========================================
+        // 6. PREDICTION RESULTS
+        // ==========================================
+
+        const predictionHeading =
+            document.getElementById("prediction-heading");
+
+        updateElement(
+            "prediction-heading",
+            isReadmissionPredicted
+                ? "Readmission Predicted!"
+                : "No Readmission Predicted!"
+        );
+
+        if (predictionHeading) {
+            predictionHeading.classList.toggle(
+                "high-risk",
+                isReadmissionPredicted
+            );
+
+            predictionHeading.classList.toggle(
+                "low-risk",
+                !isReadmissionPredicted
+            );
+        }
+
+
+        // ==========================================
+        // 7. PREDICTION SUBTITLE
+        // ==========================================
+
+        const predictionSubTitle =
+            document.getElementById("prediction-subtitle");
+
+        updateElement(
+            "prediction-subtitle",
+            isReadmissionPredicted
+                ? "The model estimates an elevated readmission risk. Please discuss this result with your healthcare provider."
+                : "The model estimates a lower readmission risk. Continue following your healthcare provider's guidance."
+        );
+
+        if (predictionSubTitle) {
+            predictionSubTitle.classList.toggle(
+                "high-risk",
+                isReadmissionPredicted
+            );
+
+            predictionSubTitle.classList.toggle(
+                "low-risk",
+                !isReadmissionPredicted
+            );
+        }
+
+
+        // ==========================================
+        // 8. PROBABILITY AND THRESHOLD
+        // ==========================================
+
+        updateElement(
+            "readmission-probability",
+            `${Number(result.readmission_percentage).toFixed(2)}%`
+        );
+
+        updateElement(
+            "probability-display",
+            `${Number(result.readmission_percentage).toFixed(2)}%`
+        );
+
+        updateElement(
+            "classification-threshold",
+            Number(result.classification_threshold).toFixed(4)
+        );
+
+
+        // ==========================================
+        // 9. HOSPITALIZATION DETAILS
+        // ==========================================
+
+        updateElement("medical-speciality", patientData.medical_specialty);
+        updateElement("days-in-hospital", patientData.time_in_hospital);
+        updateElement("lab-procedures", patientData.num_lab_procedures);
+        updateElement("num-procedures", patientData.num_procedures);
+        updateElement("number-medications", patientData.num_medications);
+        updateElement("number-diagnoses", patientData.number_diagnoses);
+
+
+        // ==========================================
+        // 10. LABORATORY AND DIABETES DETAILS
+        // ==========================================
+
+        updateElement("max_glu_serum", patientData.max_glu_serum);
+        updateElement("a1c", patientData.A1Cresult);
+        updateElement("change", patientData.change);
+        updateElement("diabetes", patientData.diabetesMed);
+
+
+        // ==========================================
+        // 11. MODEL VERSION
+        // ==========================================
+
+        updateElement("model-version", "v1.0");
+
+
+        // ==========================================
+        // 12. AI-GENERATED PATIENT GUIDANCE
+        // ==========================================
+
+        await loadPatientAdvice(analysisId);
+
+    } catch (error) {
+
+        console.error("Unable to load analysis:", error);
+
+        alert(error.message);
+    }
+}
+
+async function loadPatientAdvice(analysisId) {
+
+    adviceElement.textContent = "Generating patient guidance...";
+
+    try {
+
+        const response = await fetch(
+            "http://127.0.0.1:8000/generate-advice",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    analysis_id: Number(analysisId)
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        console.log("Advice API Status:", response.status);
+        console.log("Advice API Response:", result);
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Advice API request failed");
+        }
+
+        // Check whether formatting libraries are loaded
+        if (typeof marked === "undefined") {
+            throw new Error("Marked.js is not loaded!");
+        }
+
+        if (typeof DOMPurify === "undefined") {
+            throw new Error("DOMPurify is not loaded!");
+        }
+
+        // Render formatted AI response
+        adviceElement.innerHTML = DOMPurify.sanitize(
+            marked.parse(result.advice)
+        );
+
+    } catch (error) {
+
+        console.error("AI GUIDANCE ERROR:", error);
+
+        adviceElement.textContent =
+            "Unable to generate guidance: " + error.message;
+    }
+}
+
+loadAnalysis();
+
+async function loadPatientAdvice(analysisId) {
+    
+    function displayAIAdvice(advice) {
+        const adviceContainer = document.getElementById("ai-advice");
+
+        if (!adviceContainer) return;
+
+        // Convert Markdown into formatted HTML
+        adviceContainer.innerHTML = marked.parse(advice);
+    }
+
+    adviceElement.textContent = "Generating patient guidance...";
+
+    try {
+        const response = await fetch(
+            "http://127.0.0.1:8000/generate-advice",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    analysis_id: Number(analysisId)
+                })
+            }
+        )
+
+        const result = await response.json();
+        
+        displayAIAdvice(result.advice);
+
+        if(!response.ok) {
+            throw new Error(result.detail || "Unable to generate guidance")
+        };
+
+        adviceElement.innerHTML = DOMPurify.sanitize(
+            marked.parse(result.advice)
+        );
+        
+    } catch (error) {
+        console.error("Advice error:", error);
+
+        adviceElement.textContent = "AI generated guidance is currently unavailable. " + "Please discuss your analysis with your healthcare provider."
+    }
+}
+
+
+const infoIcons = document.querySelectorAll(".info-icon");
+
+infoIcons.forEach(icon => {
+
+    icon.addEventListener("click", (event) => {
+
+        event.stopPropagation();
+
+        // Close other tooltips
+        infoIcons.forEach(otherIcon => {
+            if (otherIcon !== icon) {
+                otherIcon.classList.remove("active");
+            }
+        });
+
+        // Toggle current tooltip
+        icon.classList.toggle("active");
+
+    });
+
+});
+
+// Close tooltip when clicking outside
+document.addEventListener("click", () => {
+
+    infoIcons.forEach(icon => {
+        icon.classList.remove("active");
+    });
+
+});
+
+
+async function downloadResult(analysisId) {
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/analysis/${analysisId}/download`
+        );
+
+        if (!response.ok) {
+
+            const error = await response.json();
+
+            throw new Error(
+                error.detail || "Unable to download report"
+            );
+        }
+
+        const pdfBlob = await response.blob();
+
+        const downloadURL = URL.createObjectURL(pdfBlob);
+
+        const link = document.createElement("a");
+
+        link.href = downloadURL;
+        link.download = `HosPred_Analysis_${analysisId}.pdf`;
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(downloadURL);
+        }, 1000);
+
+    } catch (error) {
+
+        console.error("PDF Download Error:", error);
+
+        alert(error.message);
+    }
+}
+
+// ==========================================
+// COPY ANALYSIS PAGE LINK
+// ==========================================
+
+document.getElementById("copy-analysis-link").addEventListener("click", async () => {
+
+    // Get the current analysis ID from the URL
+    const params = new URLSearchParams(window.location.search);
+    const analysisId = params.get("id");
+
+    if (!analysisId) {
+        alert("Analysis ID not found!");
+        return;
+    }
+
+    // Generate the current analysis page URL
+    // Generate URL based on analysis privacy
+    const isPrivate = Number(currentAnalysisIsPrivate) === 1;
+
+    const analysisURL = isPrivate
+        ? `${window.location.origin}/verify?id=${encodeURIComponent(analysisId)}`
+        : `${window.location.origin}/analysis-result?id=${encodeURIComponent(analysisId)}`;
+
+    const button = document.getElementById("copy-analysis-link");
+    const originalContent = button.innerHTML;
+
+    try {
+
+        await navigator.clipboard.writeText(analysisURL);
+
+        button.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="var(--google-blue-2)"><path d="M9.55,18l-5.7-5.7l1.43-1.42l4.28,4.28l9.18-9.18L20.15,7.4L9.55,18Z"/></svg>`
+
+    } catch (error) {
+
+        console.error("Copy link error:", error);
+
+        alert("Unable to copy the analysis link.");
+
+    }
+
+    setTimeout(() => {
+        button.innerHTML = originalContent;
+    }, 3000);
+
+});
+
+const emailCheck = document.getElementById("email-check");
+const whatsappCheck = document.getElementById("whatsapp-check");
+
+const emailFields = document.getElementById("emails-input");
+const whatsappFields = document.getElementById("whatsapp-input");
+
+const shareForm = document.getElementById("share-form");
+const shareButton = document.getElementById("share-report");
+
+const acknowledgements = [
+    document.getElementById("acknowledgement-1"),
+    document.getElementById("acknowledgement-2")
+];
+
+function updateShareOptions() {
+
+    // Email fields
+    emailFields.style.display = emailCheck.checked ? "flex" : "none";
+
+    // WhatsApp fields
+    whatsappFields.style.display = whatsappCheck.checked ? "flex" : "none";
+
+    // Enable or disable email inputs
+    emailFields.querySelectorAll("input").forEach(input => {
+        input.disabled = !emailCheck.checked;
+    });
+
+    // Enable or disable WhatsApp inputs
+    whatsappFields.querySelectorAll("input").forEach(input => {
+        input.disabled = !whatsappCheck.checked;
+    });
+
+    updateShareButton();
+}
+
+emailCheck.addEventListener("change", updateShareOptions);
+whatsappCheck.addEventListener("change", updateShareOptions);
+
+function updateShareButton() {
+
+    const methodSelected =
+        emailCheck.checked || whatsappCheck.checked;
+
+    const acknowledgementsChecked =
+        acknowledgements.every(item => item.checked);
+
+    const emailValid = !emailCheck.checked || (
+        document.getElementById("email-healthcare").checkValidity() &&
+        document.getElementById("email-yours").checkValidity()
+    );
+
+    const whatsappValid = !whatsappCheck.checked || (
+        document.getElementById("whatsapp-healthcare").value.trim() !== "" &&
+        document.getElementById("whatsapp-yours").value.trim() !== ""
+    );
+
+    const messageValid =
+        document.getElementById("custom-message").value.trim() !== "";
+
+    const allValid =
+        methodSelected &&
+        acknowledgementsChecked &&
+        emailValid &&
+        whatsappValid &&
+        messageValid;
+
+    shareButton.disabled = !allValid;
+}
+
+shareForm.addEventListener("input", updateShareButton);
+
+shareForm.addEventListener("change", updateShareButton);
+
+// Initialize sharing form when the page loads
+updateShareOptions();
+updateShareButton();
+
+shareButton.addEventListener("click", async () => {
+
+    if (!shareForm.reportValidity()) {
+        return;
+    }
+
+    const shareData = {
+        analysis_id: analysisId,
+        email: emailCheck.checked,
+        whatsapp: whatsappCheck.checked,
+
+        email_recipient: emailCheck.checked
+            ? document.getElementById("email-healthcare").value.trim()
+            : null,
+
+        sender_email: emailCheck.checked
+            ? document.getElementById("email-yours").value.trim()
+            : null,
+
+        whatsapp_recipient: whatsappCheck.checked
+            ? document.getElementById("whatsapp-healthcare").value.trim()
+            : null,
+
+        sender_whatsapp: whatsappCheck.checked
+            ? document.getElementById("whatsapp-yours").value.trim()
+            : null,
+
+        custom_message: document.getElementById("custom-message").value.trim(),
+
+        authorized: true
+    };
+
+    try {
+
+        shareButton.disabled = true;
+        shareButton.textContent = "Sharing...";
+
+        const response = await fetch(`${API_URL}/share-analysis`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(shareData)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || result.message || "Sharing failed.");
+        }
+
+        alert("Analysis report sharing request completed!");
+
+    } catch (error) {
+
+        console.error("Sharing error:", error);
+        alert(error.message);
+
+    } finally {
+
+        shareButton.textContent = "Share report";
+        updateShareButton();
+
+    }
+});
+
+
+// const settingsButton = document.getElementById("analysis-settings");
+// const settingsDropdown = document.getElementById("settings-dropdown");
+
+// settingsButton.addEventListener("click", () => {
+
+//     settingsDropdown.classList.toggle("show");
+
+// });
+
+
+// ==========================================
+// SETTINGS DROPDOWN
+// ==========================================
+
+const settingsButton = document.getElementById("analysis-settings");
+const settingsDropdown = document.getElementById("settings-dropdown");
+
+if (settingsButton && settingsDropdown) {
+
+    settingsButton.addEventListener("click", event => {
+        event.stopPropagation();
+        settingsDropdown.classList.toggle("show");
+    });
+
+    document.addEventListener("click", event => {
+
+        if (!event.target.closest(".settings-container")) {
+            settingsDropdown.classList.remove("show");
+        }
+
+    });
+
+}
+
+
+// ==========================================
+// RE-ANALYSE EXISTING PATIENT
+// ==========================================
+
+const reanalyzeButton = document.getElementById("reanalyze");
+
+if (reanalyzeButton) {
+
+    reanalyzeButton.addEventListener("click", async () => {
+
+        if (!analysisId) {
+            alert("Analysis ID not found.");
+            return;
+        }
+
+        try {
+
+            reanalyzeButton.disabled = true;
+
+            const response = await fetch(
+                `${API_URL}/analysis/${analysisId}/reanalyze`,
+                {
+                    method: "POST",
+                    credentials: "same-origin"
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Unable to re-analyse."
+                );
+            }
+
+            window.location.href =
+                `/analysis-result?id=${encodeURIComponent(result.analysis_id)}`;
+
+        } catch (error) {
+
+            console.error("Re-analysis error:", error);
+            alert(error.message);
+
+        } finally {
+
+            reanalyzeButton.disabled = false;
+
+        }
+
+    });
+
+}
+
+
+// ==========================================
+// RENAME EXISTING ANALYSIS
+// ==========================================
+
+const renameButton = document.getElementById("rename-analysis");
+
+const renameOverlay = document.getElementById("rename-overlay");
+const renameInput = document.getElementById("analysis-name-input");
+const renameForm = document.getElementById("rename-form");
+
+const closeRenameButton = document.getElementById("close-rename");
+const cancelRenameButton = document.getElementById("cancel-rename");
+
+const saveRenameButton = document.getElementById("save-rename");
+
+
+// Open rename dialog
+if (
+    renameButton &&
+    renameOverlay &&
+    renameInput
+) {
+
+    renameButton.addEventListener("click", () => {
+
+        if (!analysisId) {
+            alert("Analysis ID not found.");
+            return;
+        }
+
+        renameInput.value = currentAnalysisName || "";
+
+        renameOverlay.classList.add("active");
+
+        renameInput.focus();
+
+        // Close settings dropdown
+        if (settingsDropdown) {
+            settingsDropdown.classList.remove("show");
+        }
+
+    });
+
+}
+
+
+// Close rename dialog
+function closeRenameDialog() {
+
+    if (renameOverlay) {
+        renameOverlay.classList.remove("active");
+    }
+
+}
+
+
+// Close button
+if (closeRenameButton) {
+    closeRenameButton.addEventListener(
+        "click",
+        closeRenameDialog
+    );
+}
+
+
+// Cancel button
+if (cancelRenameButton) {
+    cancelRenameButton.addEventListener(
+        "click",
+        closeRenameDialog
+    );
+}
+
+
+// Close when clicking outside the dialog
+if (renameOverlay) {
+
+    renameOverlay.addEventListener("click", event => {
+
+        if (event.target === renameOverlay) {
+            closeRenameDialog();
+        }
+
+    });
+
+}
+
+
+// Close with Escape key
+document.addEventListener("keydown", event => {
+
+    if (event.key === "Escape") {
+        closeRenameDialog();
+    }
+
+});
+
+
+// ==========================================
+// SAVE NEW ANALYSIS NAME
+// ==========================================
+
+if (renameForm) {
+
+    renameForm.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        const newName = renameInput.value.trim();
+
+        // Validate name
+        if (!newName) {
+            alert("Please enter an analysis name.");
+            renameInput.focus();
+            return;
+        }
+
+        if (newName.length > 150) {
+            alert("Analysis name cannot exceed 150 characters.");
+            return;
+        }
+
+        try {
+
+            saveRenameButton.disabled = true;
+            saveRenameButton.textContent = "Saving...";
+
+            const response = await fetch(
+                `${API_URL}/analysis/${analysisId}/name`,
+                {
+                    method: "PUT",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    credentials: "same-origin",
+
+                    body: JSON.stringify({
+                        analysis_name: newName
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                if (response.status === 401) {
+
+                    window.location.href =
+                        `/verify?id=${encodeURIComponent(analysisId)}`;
+
+                    return;
+                }
+
+                throw new Error(
+                    result.detail || "Unable to rename analysis."
+                );
+
+            }
+
+            // Update current analysis name
+            currentAnalysisName = result.analysis_name;
+
+            // Update displayed title
+            const analysisNameDisplay =
+                document.getElementById("analysis-name-display");
+
+            if (analysisNameDisplay) {
+                analysisNameDisplay.textContent = currentAnalysisName;
+            }
+
+            // Close dialog
+            closeRenameDialog();
+
+            alert("Analysis renamed successfully.");
+
+        } catch (error) {
+
+            console.error("Rename error:", error);
+            alert(error.message);
+
+        } finally {
+
+            saveRenameButton.disabled = false;
+            saveRenameButton.textContent = "Save Changes";
+
+        }
+
+    });
+
+}
+
+// ======================================================
+// TASK 1: GET ELEMENTS AND CONTROL THE PRIVACY DIALOGS
+// ======================================================
+
+const privacyOverlay = document.getElementById("privacy-overlay");
+const privacyPasswordOverlay = document.getElementById("privacy-password-overlay");
+
+const privacyTitle = document.getElementById("privacy-dialogue-title");
+const privacyMessage = document.getElementById("privacy-dialogue-message");
+
+const confirmPrivacyButton = document.getElementById("confirm-privacy");
+
+const closePrivacyButton = document.getElementById("close-privacy");
+const cancelPrivacyButton = document.getElementById("cancel-privacy");
+
+const closePasswordButton = document.getElementById("close-privacy-password");
+const cancelPasswordButton = document.getElementById("cancel-privacy-password");
+
+const privacyPasswordForm = document.getElementById("privacy-password-form");
+
+const newPasswordInput = document.getElementById("new-analysis-password");
+const confirmPasswordInput = document.getElementById("confirm-analysis-password");
+
+const changePrivacyButton = document.getElementById("change-privacy-button");
+
+
+// Get the current analysis ID from the URL
+const privacyParams = new URLSearchParams(window.location.search);
+const privacyAnalysisId = privacyParams.get("id");
+
+
+// Open the appropriate confirmation dialog
+function openPrivacyDialog() {
+
+    const isPrivate = Number(currentAnalysisIsPrivate) === 1;
+
+    if (isPrivate) {
+
+        // Private → Public
+        privacyTitle.textContent = "Make Analysis Public?";
+
+        privacyMessage.textContent =
+            "Are you sure you want to make this analysis public? Anyone with the analysis link will be able to access its results without password verification.";
+
+        confirmPrivacyButton.textContent = "Make Public";
+
+    } else {
+
+        // Public → Private
+        privacyTitle.textContent = "Make Analysis Private?";
+
+        privacyMessage.textContent =
+            "Are you sure you want to make this analysis private? Access will require password verification.";
+
+        confirmPrivacyButton.textContent = "Continue";
+    }
+
+    privacyOverlay.style.display = "flex";
+}
+
+
+// Close dialogs
+function closePrivacyDialog() {
+    privacyOverlay.style.display = "none";
+}
+
+function closePrivacyPasswordDialog() {
+    privacyPasswordOverlay.style.display = "none";
+    privacyPasswordForm.reset();
+}
+
+
+// Open confirmation dialog when Change Privacy is clicked
+changePrivacyButton.addEventListener("click", openPrivacyDialog);
+
+
+// Close confirmation dialog
+closePrivacyButton.addEventListener("click", closePrivacyDialog);
+cancelPrivacyButton.addEventListener("click", closePrivacyDialog);
+
+
+// Close password dialog
+closePasswordButton.addEventListener("click", closePrivacyPasswordDialog);
+cancelPasswordButton.addEventListener("click", closePrivacyPasswordDialog);
+
+
+// ======================================================
+// TASK 2: HANDLE THE USER'S PRIVACY DECISION
+// ======================================================
+
+confirmPrivacyButton.addEventListener("click", async () => {
+
+    const isPrivate = Number(currentAnalysisIsPrivate) === 1;
+
+    // PRIVATE → PUBLIC
+    if (isPrivate) {
+
+        try {
+
+            confirmPrivacyButton.disabled = true;
+            confirmPrivacyButton.textContent = "Updating...";
+
+            const response = await fetch(
+                `${API_URL}/analysis/${privacyAnalysisId}/privacy`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    credentials: "same-origin",
+                    body: JSON.stringify({
+                        is_private: false
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                if (response.status === 401) {
+                    window.location.href =
+                        `/verify?id=${encodeURIComponent(privacyAnalysisId)}`;
+                    return;
+                }
+
+                throw new Error(result.detail || "Unable to change privacy.");
+            }
+
+            currentAnalysisIsPrivate = 0;
+
+            closePrivacyDialog();
+
+            alert("Analysis is now public.");
+
+            window.location.reload();
+
+        } catch (error) {
+
+            alert(error.message);
+
+        } finally {
+
+            confirmPrivacyButton.disabled = false;
+            confirmPrivacyButton.textContent = "Make Public";
+        }
+
+    }
+
+    // PUBLIC → PRIVATE
+    else {
+
+        closePrivacyDialog();
+
+        privacyPasswordOverlay.style.display = "flex";
+    }
+
+});
+
+
+// ======================================================
+// TASK 3: SET PASSWORD AND MAKE ANALYSIS PRIVATE
+// ======================================================
+
+privacyPasswordForm.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    const newPassword = newPasswordInput.value;
+    const confirmPassword = confirmPasswordInput.value;
+
+    // Validate password length
+    if (newPassword.length < 8) {
+        alert("Password must contain at least 8 characters.");
+        return;
+    }
+
+    // Validate password confirmation
+    if (newPassword !== confirmPassword) {
+        alert("Passwords do not match.");
+        confirmPasswordInput.focus();
+        return;
+    }
+
+    const saveButton = document.getElementById("save-privacy-password");
+
+    try {
+
+        saveButton.disabled = true;
+        saveButton.textContent = "Updating...";
+
+        const response = await fetch(
+            `${API_URL}/analysis/${privacyAnalysisId}/privacy`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    is_private: true,
+                    new_password: newPassword
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Unable to make analysis private.");
+        }
+
+        currentAnalysisIsPrivate = 1;
+
+        closePrivacyPasswordDialog();
+
+        alert("Analysis is now private. Your password has been set.");
+
+        window.location.reload();
+
+    } catch (error) {
+
+        alert(error.message);
+
+    } finally {
+
+        saveButton.disabled = false;
+        saveButton.textContent = "Make Private";
+    }
+
+});

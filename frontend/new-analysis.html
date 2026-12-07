@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HosPred | New Analysis</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <nav>
+        <div class="logo">
+            <a href="/"><h1>Hos<span class="change">Pred.</span></h1></a>
+        </div>
+        <button
+            class="nav-toggle"
+            id="nav-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="nav-menu"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="nav-elements" id="nav-menu">
+            <ul>
+                <li><a href="/about" class="nav-selected">About</a></li>
+                <li><a href="/dashboard" class="nav-selected">Dashboard</a></li>
+                <li><a href="/understand" class="nav-selected">Understand Results</a></li>
+                <!-- <li><a href="#" class="nav-selected">Model information</a></li> -->
+            </ul>
+            <a href="/predict"><button class="primary-button">New Analysis</button></a>
+        </div>
+    </nav>
+    
+    <section class="one">
+        <div class="wrapper">
+            <div class="hero-part-analysis">
+                <h1>New Analysis</h1>
+                <p>Enter the required details to proceed. Medical fields are set to default values; change them only if you have accurate information.</p>
+            </div>    
+        </div>
+
+        <div class="analysis-form">
+            <form action="submit" id="analysis-form-submit">
+                <h3>
+                    Patient Information 
+                    <div class="bottom-buttons">
+                        <a href="#guidelines"><button class="secondary-button" type="button">Help?</button></a>
+                        <button class="secondary-button" type="button">Model v1.0</button>
+                    </div>
+                </h3>
+
+                <div class="form-row">
+
+                    <div class="form-holder">
+                        <label for="patient-name">Patient Name <span data-info="patient-name"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                        <input type="text" id="patient-name" name="patient_name"
+                            placeholder="Enter patient name" required>
+                    </div>
+
+                    <div class="form-holder">
+                        <label for="age">Age Group <span data-info="age"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                        <select name="age" id="age" required>
+                            <option value="">Select age group</option>
+                            <option value="[0-10)">0-10</option>
+                            <option value="[10-20)">10-20</option>
+                            <option value="[20-30)">20-30</option>
+                            <option value="[30-40)">30-40</option>
+                            <option value="[40-50)">40-50</option>
+                            <option value="[50-60)">50-60</option>
+                            <option value="[60-70)">60-70</option>
+                            <option value="[70-80)">70-80</option>
+                            <option value="[80-90)">80-90</option>
+                            <option value="[90-100)">90-100</option>
+                        </select>
+                    </div>
+
+                    <div class="form-holder">
+                        <label for="patient-age">Patient Age</label>
+                        <input
+                            type="number"
+                            id="patient-age"
+                            name="patient_age"
+                            min="0"
+                            max="120"
+                            placeholder="Enter age"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-holder">
+                        <label for="gender">Gender <span data-info="gender"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                        <select name="patient_gender" id="gender">
+                            <option value="" selected disabled>Select gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <!-- <option value="not-to-say">Prefer not to say</option> -->
+                        </select>
+                    </div>
+
+                </div>
+
+                <div class="form-row">
+
+                </div>
+
+                <h3>Admission & Discharge Details</h3>
+
+                    <div class="form-row">
+
+                        <div class="form-holder">
+                            <label for="admission_type_id">Admission Type <span data-info="admission-id"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="admission_type_id" id="admission_type_id">
+                                <option value="" disabled>Select admission type</option>
+                                <option value="1">Emergency</option>
+                                <option value="2">Urgent</option>
+                                <option value="3" selected>Elective (Planned admission)</option>
+                                <option value="4">Newborn</option>
+                                <option value="5">Not Available</option>
+                                <option value="6">Not Mapped / Missing</option>
+                                <option value="7">Trauma Center</option>
+                                <option value="8">Not Mapped</option>
+                            </select>
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="discharge_disposition_id">Discharge Disposition Type <span data-info="discharge-id"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="discharge_disposition_id" id="discharge_disposition_id">
+                                <option value="" disabled>Select discharge disposition</option>
+                                <option value="1" selected>Discharged to home</option>
+                                <option value="2">Transferred to another short-term hospital</option>
+                                <option value="3">Transferred to skilled nursing facility</option>
+                                <option value="4">Transferred to intermediate care facility</option>
+                                <option value="5">Transferred to another inpatient care institution</option>
+                                <option value="6">Discharged home with home health service</option>
+                                <option value="7">Left against medical advice</option>
+                                <option value="8">Discharged home with Home IV provider</option>
+                                <option value="9">Admitted as inpatient to this hospital</option>
+                                <option value="10">Neonate transferred for aftercare</option>
+                                <!-- <option value="11">Expired</option> -->
+                                <option value="12">Still a patient / outpatient services expected</option>
+                                <option value="13">Hospice care at home</option>
+                                <option value="14">Hospice care at medical facility</option>
+                                <option value="15">Transferred to Medicare-approved swing bed</option>
+                                <option value="16">Referred to another institution for outpatient services</option>
+                                <option value="17">Transferred for outpatient services</option>
+                                <option value="18">Not Mapped / Missing</option>
+                                <!-- <option value="19">Expired at home (Medicaid hospice)</option> -->
+                                <!-- <option value="20">Expired in medical facility (Medicaid hospice)</option> -->
+                                <option value="22">Transferred to rehabilitation facility</option>
+                                <option value="23">Transferred to long-term care hospital</option>
+                                <option value="24">Transferred to Medicaid-certified nursing facility</option>
+                                <option value="25">Not Mapped</option>
+                                <option value="27">Transferred to federal healthcare facility</option>
+                                <option value="28">Transferred to psychiatric hospital</option>
+                            </select>
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="admission_source_id">Admission Source <span data-info="admission-source"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="admission_source_id" id="admission_source_id">
+                                <option value="" disabled>Select admission source</option>
+                                <option value="1" selected>Physician Referral</option>
+                                <option value="2">Clinic Referral</option>
+                                <option value="3">HMO Referral</option>
+                                <option value="4">Transfer from another hospital</option>
+                                <option value="5">Transfer from skilled nursing facility</option>
+                                <option value="6">Transfer from another healthcare facility</option>
+                                <option value="7">Emergency Room</option>
+                                <option value="8">Court / Law Enforcement</option>
+                                <option value="9">Not Available</option>
+                                <option value="10">Transfer from critical access hospital</option>
+                                <option value="11">Normal Delivery</option>
+                                <option value="13">Sick Baby</option>
+                                <option value="14">Extramural Birth</option>
+                                <option value="17">Not Mapped / Missing</option>
+                                <option value="20">Not Mapped</option>
+                                <option value="22">Transfer from hospital inpatient department</option>
+                                <option value="25">Transfer from ambulatory surgery center</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-holder">
+                            <label for="number_outpatient">Outpatient Visits <span data-info="outpatient"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="number_outpatient"
+                                id="number_outpatient" min="0" value="0">
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="number_emergency">Emergency Visits <span data-info="emergency"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="number_emergency"
+                                id="number_emergency" min="0" value="0">
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="number_inpatient">Inpatient Visits <span data-info="inpatient"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="number_inpatient"
+                                id="number_inpatient" min="0" value="0">
+                        </div>
+
+                    </div>
+
+                    <!-- <h3>Ownership Verification Password</h3>
+                    <p>
+                        Create an ownership password to verify your identity when changing the privacy settings. Please remember this password to verify your identity.
+                    </p>
+
+                        <div class="form-row">
+
+                            <div class="form-holder">
+
+                                <label for="analysis_password">Ownership Password</label>
+
+                                <input
+                                    type="password"
+                                    name="analysis_password"
+                                    id="analysis_password"
+                                    placeholder="Set your password"
+                                    minlength="8"
+                                    autocomplete="new-password"
+                                >
+
+                            </div>
+
+                            <div class="form-holder">
+
+                                <label for="confirm_password">Confirm Password</label>
+
+                                <input
+                                    type="password"
+                                    id="confirm_password"
+                                    placeholder="Confirm your password"
+                                    minlength="8"
+                                    autocomplete="new-password"
+                                >
+
+                            </div>
+                        </div> -->
+
+
+                    <div class="check-buttons">
+
+                        <div class="input-feature">
+                            <label for="public">
+                                Public (Default)
+                                <small>Analysis can be viewed without a password.</small>
+                            </label>
+                            <input type="radio" name="visibility" id="public" value="public" checked>
+                        </div>
+
+                        <div class="input-feature">
+                            <label for="private">
+                                <h4>Private <span class="new-feature">New</span></h4>
+                                <small>Password required to view this analysis.</small>
+                            </label>
+                            <input type="radio" name="visibility" id="private" value="private">
+                        </div>
+
+                    </div>
+
+                    <div id="private-display" hidden>
+
+                        <h3>Set Password for Analysis <span class="new-feature">New Feature</span></h3>
+
+                        <p>
+                            Create a password to protect access to this analysis.
+                            You will need this password to view it later.
+                        </p>
+
+                        <div class="form-row">
+
+                            <div class="form-holder">
+
+                                <label for="analysis_password">Password</label>
+
+                                <input
+                                    type="password"
+                                    name="analysis_password"
+                                    id="analysis_password"
+                                    placeholder="Set your password"
+                                    minlength="8"
+                                    autocomplete="new-password"
+                                >
+
+                            </div>
+
+                            <div class="form-holder">
+
+                                <label for="confirm_password">Confirm Password</label>
+
+                                <input
+                                    type="password"
+                                    id="confirm_password"
+                                    placeholder="Confirm your password"
+                                    minlength="8"
+                                    autocomplete="new-password"
+                                >
+
+                            </div>
+
+                        </div>
+
+                        <p id="password-message" aria-live="polite"></p>
+
+                    </div>
+
+                    <!-- <div id="private-display">
+                        <h3>Set Password for Analysis</h3>
+                        <p>Add a password to protect your analysis. You can skip this for now and set one up later.</p>
+
+                        <div class="form-row">
+                            <div class="form-holder">
+                                <label for="analysis_password">Password</label>
+                                <div style="display: flex; align-items: center; gap: 10px; width: 500px;">
+                                    <input type="text" name="password" id="analysis_password" placeholder="Set your password">
+                                    <button type="button" class="secondary-button" style="flex-shrink: 0; height: 100%; border-radius: 10px;" disabled>Set Password</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div> -->
+
+                <div id="advanced-fields" hidden>
+
+                    <div class="advanced-head">
+                        <div>
+                            <span>Advanced Analysis</span>
+                            <p>Please update these details only if you know the correct information. If you're unsure, leave the default values unchanged.</p>
+                        </div>
+                        <div>
+                            <div class="side-buttons-right">
+                                <button type="button" class="secondary-button">Reset advanced analysis</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3>Hospitalization Details</h3>
+
+                    <div class="form-row">
+                        <div class="form-holder">
+                            <label for="medical_specialty">Medical Specialty <span data-info="medical-speciality"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            
+                                <select name="medical_specialty" id="medical_specialty">
+                                    <option value="" disabled>Select Medical Specialty</option>
+                                    <option value="Pediatrics-Endocrinology">Pediatrics-Endocrinology</option>
+                                    <option value="Unknown">Unknown</option>
+                                    <option value="InternalMedicine">InternalMedicine</option>
+                                    <option value="Family/GeneralPractice" selected>Family/GeneralPractice</option>
+                                    <option value="Cardiology">Cardiology</option>
+                                    <option value="Surgery-General">Surgery-General</option>
+                                    <option value="Orthopedics">Orthopedics</option>
+                                    <option value="Gastroenterology">Gastroenterology</option>
+                                    <option value="Surgery-Cardiovascular/Thoracic">Surgery-Cardiovascular/Thoracic</option>
+                                    <option value="Nephrology">Nephrology</option>
+                                    <option value="Orthopedics-Reconstructive">Orthopedics-Reconstructive</option>
+                                    <option value="Psychiatry">Psychiatry</option>
+                                    <option value="Emergency/Trauma">Emergency/Trauma</option>
+                                    <option value="Pulmonology">Pulmonology</option>
+                                    <option value="Surgery-Neuro">Surgery-Neuro</option>
+                                    <option value="Obsterics&Gynecology-GynecologicOnco">Obsterics&Gynecology-GynecologicOnco</option>
+                                    <option value="ObstetricsandGynecology">ObstetricsandGynecology</option>
+                                    <option value="Pediatrics">Pediatrics</option>
+                                    <option value="Hematology/Oncology">Hematology/Oncology</option>
+                                    <option value="Otolaryngology">Otolaryngology</option>
+                                    <option value="Surgery-Colon&Rectal">Surgery-Colon&Rectal</option>
+                                    <option value="Pediatrics-CriticalCare">Pediatrics-CriticalCare</option>
+                                    <option value="Endocrinology">Endocrinology</option>
+                                    <option value="Urology">Urology</option>
+                                    <option value="Psychiatry-Child/Adolescent">Psychiatry-Child/Adolescent</option>
+                                    <option value="Pediatrics-Pulmonology">Pediatrics-Pulmonology</option>
+                                    <option value="Neurology">Neurology</option>
+                                    <option value="Anesthesiology-Pediatric">Anesthesiology-Pediatric</option>
+                                    <option value="Radiology">Radiology</option>
+                                    <option value="Pediatrics-Hematology-Oncology">Pediatrics-Hematology-Oncology</option>
+                                    <option value="Psychology">Psychology</option>
+                                    <option value="Podiatry">Podiatry</option>
+                                    <option value="Gynecology">Gynecology</option>
+                                    <option value="Oncology">Oncology</option>
+                                    <option value="Pediatrics-Neurology">Pediatrics-Neurology</option>
+                                    <option value="Surgery-Plastic">Surgery-Plastic</option>
+                                    <option value="Surgery-Thoracic">Surgery-Thoracic</option>
+                                    <option value="Surgery-PlasticwithinHeadandNeck">Surgery-PlasticwithinHeadandNeck</option>
+                                    <option value="Ophthalmology">Ophthalmology</option>
+                                    <option value="Surgery-Pediatric">Surgery-Pediatric</option>
+                                    <option value="Pediatrics-EmergencyMedicine">Pediatrics-EmergencyMedicine</option>
+                                    <option value="PhysicalMedicineandRehabilitation">PhysicalMedicineandRehabilitation</option>
+                                    <option value="InfectiousDiseases">InfectiousDiseases</option>
+                                    <option value="Anesthesiology">Anesthesiology</option>
+                                    <option value="Rheumatology">Rheumatology</option>
+                                    <option value="AllergyandImmunology">AllergyandImmunology</option>
+                                    <option value="Surgery-Maxillofacial">Surgery-Maxillofacial</option>
+                                    <option value="Pediatrics-InfectiousDiseases">Pediatrics-InfectiousDiseases</option>
+                                    <option value="Pediatrics-AllergyandImmunology">Pediatrics-AllergyandImmunology</option>
+                                    <option value="Dentistry">Dentistry</option>
+                                    <option value="Surgeon">Surgeon</option>
+                                    <option value="Surgery-Vascular">Surgery-Vascular</option>
+                                    <option value="Osteopath">Osteopath</option>
+                                    <option value="Psychiatry-Addictive">Psychiatry-Addictive</option>
+                                    <option value="Surgery-Cardiovascular">Surgery-Cardiovascular</option>
+                                    <option value="PhysicianNotFound">PhysicianNotFound</option>
+                                    <option value="Hematology">Hematology</option>
+                                    <option value="Proctology">Proctology</option>
+                                    <option value="Obstetrics">Obstetrics</option>
+                                    <option value="SurgicalSpecialty">SurgicalSpecialty</option>
+                                    <option value="Radiologist">Radiologist</option>
+                                    <option value="Pathology">Pathology</option>
+                                    <option value="Dermatology">Dermatology</option>
+                                    <option value="SportsMedicine">SportsMedicine</option>
+                                    <option value="Speech">Speech</option>
+                                    <option value="Hospitalist">Hospitalist</option>
+                                    <option value="OutreachServices">OutreachServices</option>
+                                    <option value="Cardiology-Pediatric">Cardiology-Pediatric</option>
+                                    <option value="Perinatology">Perinatology</option>
+                                    <option value="Neurophysiology">Neurophysiology</option>
+                                    <option value="Endocrinology-Metabolism">Endocrinology-Metabolism</option>
+                                    <option value="DCPTEAM">DCPTEAM</option>
+                                    <option value="Resident">Resident</option>
+                                </select>
+
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-holder">
+                            <label for="time_in_hospital">Time in Hospital (Days) <span data-info="days-in-hospital"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="time_in_hospital"
+                                id="time_in_hospital" min="1" value="2">
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="num_lab_procedures">Lab Procedures <span data-info="lab-procedures"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="num_lab_procedures"
+                                id="num_lab_procedures" min="0" value="30">
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="num_procedures">Number of Procedures <span data-info="number-procedures"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="num_procedures"
+                                id="num_procedures" min="0" value="0">
+                        </div>
+
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-holder">
+                            <label for="num_medications">Number of Medications <span data-info="number-medications"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="num_medications"
+                                id="num_medications" min="0" value="5">
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="number_diagnoses">Number of Diagnoses <span data-info="number-diagnoses"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <input type="number" name="number_diagnoses"
+                                id="number_diagnoses" min="0" value="2">
+                        </div>
+
+                    </div>
+
+                    <h3>Laboratory & Diabetes Information</h3>
+
+                    <div class="form-row">
+
+                        <div class="form-holder">
+                            <label for="max_glu_serum">Maximum Glucose Serum <span data-info="glucose"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="max_glu_serum" id="max_glu_serum">
+                                <option value="" disabled>Select</option>
+                                <option value="Norm" selected>Normal</option>
+                                <option value=">200">Above 200</option>
+                                <option value=">300">Above 300</option>
+                            </select>
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="A1Cresult">HbA1c Result <span data-info="a1c"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="A1Cresult" id="A1Cresult">
+                                <option value="" disabled>Select</option>
+                                <option value="None" selected>Not Measured</option>
+                                <option value="Norm">Normal</option>
+                                <option value=">7">Above 7</option>
+                                <option value=">8">Above 8</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <div class="form-row">
+
+                        <div class="form-holder">
+                            <label for="change">Medication Change <span data-info="med-change"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="change" id="change">
+                                <option value="">Select</option>
+                                <option value="Ch">Changed</option>
+                                <option value="No" selected>No Change</option>
+                            </select>
+                        </div>
+
+                        <div class="form-holder">
+                            <label for="diabetesMed">Diabetes Medication <span data-info="diabetes"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="12px" width="12px" fill="currentColor"><path d="M11,17h2V11H11v6Zm1.71-8.29Q13,8.42 13,8q0-0.43-0.29-0.71T12,7T11.29,7.29T11,8q0,0.42 0.29,0.71T12,9t0.71-0.29ZM12,22q-2.07,0-3.9-0.79q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.92 2.79,8.1Q3.58,6.27 4.93,4.93Q6.28,3.57 8.1,2.79Q9.93,2 12,2t3.9,0.79t3.17,2.14q1.35,1.35 2.14,3.17Q22,9.92 22,12t-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22Zm0-2q3.35,0 5.68-2.32T20,12T17.68,6.32T12,4T6.33,6.32T4,12t2.33,5.68T12,20Zm0-8Z"/></svg></span></label>
+                            <select name="diabetesMed" id="diabetesMed">
+                                <option value="">Select</option>
+                                <option value="Yes">Yes</option>
+                                <option value="No" selected>No</option>
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+
+                <p id="form-status" class="form-status" role="alert" aria-live="polite"hidden></p>
+                <div class="form-actions">
+                    <div class="side-buttons-left">
+                        <button
+                            type="button"
+                            class="primary-button"
+                            id="advanced-toggle"
+                            aria-expanded="false"
+                            aria-controls="advanced-fields"
+                        >
+                            Advanced Analysis
+                        </button>
+                        <a href="#understand-parameters"><button class="secondary-button" type="button">Learn more</button></a>
+                    </div>
+                    <div class="side-buttons-right">
+                        <button type="reset" class="secondary-button">
+                            Clear Form
+                        </button>
+
+                        <button type="submit" class="primary-button">
+                            Predict Readmission Risk
+                        </button>
+                    </div>
+                </div>
+                
+            </form>
+        </div>
+
+    </section>
+
+    <section class="one" id="guidelines">
+        <div class="guidelines">
+            <aside class="left-block">
+                <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M14.4,20L13,18.6L15.6,16L13,13.4L14.4,12L17,14.6L19.6,12L21,13.4L18.4,16L21,18.6L19.6,20L17,17.4L14.4,20Zm1.97-9L12.83,7.45l1.4-1.4l2.13,2.12L20.6,3.92L22,5.35L16.38,11ZM2,17V15h9v2H2ZM2,9V7h9V9H2Z"/></svg>Guidelines</h2>
+                <ol>
+                    <li>Enter only the basic patient details required to identify and manage the analysis.</li>
+                    <li>Avoid modifying the default values in the Advanced Analysis section unless necessary, as changes may affect prediction outcomes.</li>
+                    <li>After generating a prediction, review the estimated readmission probability and consult your healthcare provider before making any medical decisions.</li>
+                    <li>Download the generated reports for future reference or to share during medical consultations.</li>
+                    <li>Use the Share Analysis feature to securely share the analysis with your healthcare provider.</li>
+                    <li>Understand each parameter before modifying its value or generating a prediction. For more information, visit the <a href="#understand-parameters">Understand Parameters</a> section.</li>
+                </ol>
+            </aside>
+
+            <aside class="left-block">
+                <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M8.1,21.21q-1.82-0.79-3.17-2.14Q3.58,17.73 2.79,15.9T2,12Q2,9.15 3.49,6.74Q4.98,4.32 7.53,3.05q0.03,0.48 0.1,0.96T7.88,5.15q-1.8,1.1-2.84,2.91T4,12q0,3.35 2.33,5.68T12,20t5.68-2.32T20,12q0-2.13-1.04-3.95T16.1,5.13q0.18-0.65 0.25-1.14t0.13-0.94q2.55,1.28 4.04,3.68Q22,9.13 22,12q0,2.07-0.79,3.9t-2.14,3.17q-1.35,1.35-3.17,2.14T12,22q-2.07,0-3.9-0.79ZM7.75,16.25Q6,14.5 6,12q0-1.45 0.64-2.73T8.45,7.15Q8.58,7.52 8.73,8.01Q8.88,8.5 9.13,9.23Q8.58,9.8 8.29,10.5T8,12q0,1.65 1.18,2.82T12,16t2.83-1.18T16,12q0-0.8-0.29-1.5T14.88,9.23q0.2-0.6 0.36-1.11t0.29-0.96Q16.7,8 17.35,9.27T18,12q0,2.5-1.75,4.25T12,18T7.75,16.25ZM11,8.5Q10.08,5.7 9.79,4.56Q9.5,3.42 9.5,2.5q0-1.05 0.73-1.78T12,0t1.78,0.72T14.5,2.5q0,0.92-0.29,2.06T13,8.5H11Zm-0.41,4.91Q10,12.83 10,12t0.59-1.41T12,10t1.41,0.59Q14,11.18 14,12t-0.59,1.41T12,14t-1.41-0.59Z"/></svg>Precautions</h2>
+                <ol>
+                    <li>Predictions are experimental estimates, not confirmed medical diagnoses.</li>
+                    <li>Do not rely solely on AI-generated predictions for treatment decisions.</li>
+                    <li>Incorrect or incomplete input data may affect prediction accuracy.</li>
+                    <li>Actual patient outcomes may differ from model predictions.</li>
+                    <li>Always prioritize professional medical advice and clinical judgment.</li>
+                </ol>
+            </aside>
+        </div>
+    </section>
+
+    
+    <section class="one" id="understand-parameters">
+
+        <div class="understand-parameters">
+
+            <!-- SECTION HEADING -->
+            <div class="parameter-heading">
+                <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M21.6,23l-3.07-3.05q-0.45,0.28-0.96,0.41T16.5,20.5q-1.65,0-2.82-1.18T12.5,16.5t1.18-2.83T16.5,12.5t2.83,1.17T20.5,16.5q0,0.57-0.15,1.09t-0.43,0.96L23,21.6L21.6,23ZM5.5,20.5q-1.65,0-2.83-1.18T1.5,16.5t1.18-2.83T5.5,12.5t2.83,1.17T9.5,16.5T8.33,19.33T5.5,20.5Zm0-2q0.83,0 1.41-0.59T7.5,16.5T6.91,15.09T5.5,14.5T4.09,15.09T3.5,16.5t0.59,1.41T5.5,18.5Zm11,0q0.82,0 1.41-0.59T18.5,16.5t-0.59-1.41T16.5,14.5t-1.41,0.59T14.5,16.5t0.59,1.41T16.5,18.5Zm-11-9q-1.65,0-2.83-1.18T1.5,5.5T2.68,2.67T5.5,1.5T8.33,2.67T9.5,5.5T8.33,8.32T5.5,9.5Zm11,0q-1.65,0-2.82-1.18T12.5,5.5t1.18-2.83T16.5,1.5t2.83,1.17T20.5,5.5T19.33,8.32T16.5,9.5Zm-11-2q0.83,0 1.41-0.59T7.5,5.5q0-0.83-0.59-1.41T5.5,3.5T4.09,4.09T3.5,5.5q0,0.82 0.59,1.41T5.5,7.5Zm11,0q0.82,0 1.41-0.59T18.5,5.5q0-0.83-0.59-1.41T16.5,3.5T15.09,4.09T14.5,5.5q0,0.82 0.59,1.41T16.5,7.5Zm-11,9Zm0-11Zm11,0Z"/></svg>Understand Parameters</h2>
+                <p>
+                    Learn about the information used in the hospital
+                    readmission risk assessment. Understanding these
+                    parameters can help you provide more accurate
+                    information during analysis.
+                </p>
+            </div>
+
+
+            <!-- CATEGORY 1: PATIENT INFORMATION -->
+            <div class="parameter-category">
+
+                <div class="parameter-category-heading">
+                    <h3>Patient Information</h3>
+                    <p>Basic information used to identify the patient and provide relevant context for the analysis.</p>
+                </div>
+
+                <div class="parameter-grid">
+
+                    <div class="parameter-card">
+                        <h4>Patient Name</h4>
+                        <p>
+                            The patient's name is used to identify and
+                            manage the analysis record. It is not shared
+                            with or processed by the prediction model.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Age Group</h4>
+                        <p>
+                            Represents the patient's age within a
+                            predefined interval, such as 40–50 or
+                            60–70 years. This is one of the parameters
+                            considered by the prediction model.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Patient Age</h4>
+                        <p>
+                            The patient's actual age in years. This
+                            information is used for patient identification
+                            and report presentation and is not directly
+                            used by the current prediction model.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Gender</h4>
+                        <p>
+                            Represents the patient's recorded gender.
+                            This information is considered by the
+                            prediction model as part of the patient's
+                            demographic information.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- CATEGORY 2: ADMISSION & DISCHARGE -->
+            <div class="parameter-category">
+
+                <div class="parameter-category-heading">
+                    <h3>Admission & Discharge Details</h3>
+                    <p>Information about the patient's hospital admission, discharge and previous healthcare visits.</p>
+                </div>
+
+                <div class="parameter-grid">
+
+                    <div class="parameter-card">
+                        <h4>Admission Type</h4>
+                        <p>
+                            Describes the type of hospital admission.
+                            Examples include emergency, urgent,
+                            elective (planned) and newborn admissions.
+                            It helps represent the circumstances
+                            under which the patient entered the hospital.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Discharge Disposition Type</h4>
+                        <p>
+                            Indicates the patient's discharge destination
+                            or status after hospitalization. Examples
+                            include discharge to home, transfer to
+                            another hospital, rehabilitation facility
+                            or skilled nursing facility.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Admission Source</h4>
+                        <p>
+                            Identifies where the patient came from
+                            before being admitted to the hospital.
+                            Examples include physician referral,
+                            clinic referral, emergency room and
+                            transfer from another healthcare facility.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Outpatient Visits</h4>
+                        <p>
+                            Represents the number of outpatient
+                            healthcare visits recorded for the patient
+                            during the historical period represented
+                            in the dataset.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Emergency Visits</h4>
+                        <p>
+                            Represents the number of previous emergency
+                            visits recorded for the patient during the
+                            historical period represented in the dataset.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Inpatient Visits</h4>
+                        <p>
+                            Represents the number of previous inpatient
+                            hospital visits recorded for the patient.
+                            This helps the model consider the patient's
+                            previous hospitalization history.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- CATEGORY 3: HOSPITALIZATION DETAILS -->
+            <div class="parameter-category">
+
+                <div class="parameter-category-heading">
+                    <h3>Hospitalization Details</h3>
+                    <p>Information about the patient's current hospital stay, medical specialty and clinical procedures.</p>
+                </div>
+
+                <div class="parameter-grid">
+
+                    <div class="parameter-card">
+                        <h4>Medical Specialty</h4>
+                        <p>
+                            Represents the medical department or
+                            specialty associated with the patient's
+                            hospital encounter, such as Cardiology,
+                            Internal Medicine, Neurology or Surgery.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Time in Hospital</h4>
+                        <p>
+                            Represents the total number of days
+                            the patient stayed in the hospital
+                            during the current encounter.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Lab Procedures</h4>
+                        <p>
+                            Represents the total number of laboratory
+                            procedures performed during the hospital
+                            stay, including diagnostic and laboratory
+                            investigations.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Number of Procedures</h4>
+                        <p>
+                            Represents the number of non-laboratory
+                            medical procedures recorded during the
+                            patient's hospital stay.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Number of Medications</h4>
+                        <p>
+                            Represents the number of distinct
+                            medications prescribed or administered
+                            during the hospital encounter.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Number of Diagnoses</h4>
+                        <p>
+                            Represents the total number of diagnoses
+                            recorded for the patient during the
+                            hospital encounter, including the primary
+                            and additional diagnoses.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Primary Diagnosis</h4>
+                        <p>
+                            Represents the primary diagnosis code
+                            associated with the hospital encounter.
+                            It describes the principal medical
+                            condition recorded for the patient and
+                            is considered by the prediction model.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- CATEGORY 4: LABORATORY & DIABETES -->
+            <div class="parameter-category">
+
+                <div class="parameter-category-heading">
+                    <h3>Laboratory & Diabetes Information</h3>
+                    <p>Laboratory test categories and medication-related information associated with diabetes management.</p>
+                </div>
+
+                <div class="parameter-grid">
+
+                    <div class="parameter-card">
+                        <h4>Maximum Glucose Serum</h4>
+                        <p>
+                            Represents the recorded maximum serum
+                            glucose test category. The available
+                            categories include Normal, Above 200
+                            and Above 300.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>HbA1c Result</h4>
+                        <p>
+                            Represents the recorded HbA1c test
+                            category. HbA1c provides an indication
+                            of average blood glucose levels over
+                            approximately the previous two to
+                            three months.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Medication Change</h4>
+                        <p>
+                            Indicates whether the patient's medication
+                            regimen was changed during the hospital
+                            encounter. Changes may include adjustments
+                            to existing medication prescriptions.
+                        </p>
+                    </div>
+
+                    <div class="parameter-card">
+                        <h4>Diabetes Medication</h4>
+                        <p>
+                            Indicates whether the patient was
+                            prescribed or received diabetes-related
+                            medication during the hospital encounter.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+
+            <!-- IMPORTANT INFORMATION -->
+            <div class="parameter-note">
+
+                <h3><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="var(--google-red-2)"><path d="M1,21L12,2L23,21H1Zm3.45-2h15.1L12,6L4.45,19Zm8.26-1.29Q13,17.43 13,17t-0.29-0.71T12,16t-0.71,0.29T11,17t0.29,0.71T12,18t0.71-0.29ZM11,15h2V10H11v5Zm1-2.5Z"/></svg>Important Information</h3>
+
+                <p>
+                    The prediction model evaluates multiple parameters
+                    together to estimate the possibility of hospital
+                    readmission within 30 days. No individual parameter
+                    independently determines the prediction outcome.
+                </p>
+
+                <p>
+                    Providing accurate and complete information is
+                    important. Incorrect, incomplete or estimated
+                    values may influence the prediction results.
+                </p>
+
+                <p>
+                    HosPred provides experimental AI-generated
+                    estimates for informational and research purposes.
+                    Predictions should not replace professional
+                    medical advice, clinical judgment or healthcare
+                    provider assessments.
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+
+    <!-- ===================================
+     REUSABLE LOADER
+    =================================== -->
+
+    <div id="global-loader" class="loader-overlay" hidden>
+        <div class="loader-content">
+            <span class="loader-spinner"></span>
+            <p class="loader-message">Loading...</p>
+        </div>
+    </div>
+    
+    <script src="/static/js/navbar.js"></script>
+    <script src="/static/js/analysis.js"></script>
+</body>
+<footer>
+    <div class="foot-container">
+
+        <div class="footer-brand">
+            <h3>Hos<span>Pred.</span></h3>
+            <p>
+                AI-powered hospital readmission prediction
+                for research and informational purposes.
+            </p>
+        </div>
+
+        <div class="footer-bottom">
+            <p>
+                &copy; 2026 HosPred. All rights reserved.
+            </p>
+
+            <p>
+                Designed using our frontend development skills, with AI tools assisting in the development process.
+            </p>
+        </div>
+
+        <div class="footer-disclaimer">
+            <p>
+                Predictions are experimental and should not replace
+                professional medical judgment or clinical decisions.
+            </p>
+        </div>
+
+    </div>
+</footer>
+</html>

@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Result | Hospred</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <nav>
+        <div class="logo">
+            <a href="/"><h1>Hos<span class="change">Pred.</span></h1></a>
+        </div>
+        <button
+            class="nav-toggle"
+            id="nav-toggle"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="nav-menu"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="nav-elements" id="nav-menu">
+            <ul>
+                <li><a href="/about" class="nav-selected">About</a></li>
+                <li><a href="/dashboard" class="nav-selected">Dashboard</a></li>
+                <li><a href="/understand" class="nav-selected">Understand Results</a></li>
+                <!-- <li><a href="#" class="nav-selected">Model information</a></li> -->
+            </ul>
+            <a href="/predict"><button class="primary-button">New Analysis</button></a>
+        </div>
+    </nav>
+
+    <section class="one">
+
+        <div class="wrapper">
+
+            <div class="result">
+                <div class="upper-navbar">
+                    <div class="side-buttons-left">
+                        <!-- <button class="secondary-button">Back</button> -->
+                        <p class="display-info">
+                            <span id="icon-change"></span>
+                            <span id="private-or-public">Private</span>
+                        </p>
+                        <h2 id="analysis-name-display">Loading analysis...</h2>
+                    </div>
+                    <div class="side-buttons-right">
+
+                        <p id="created-display">--</p>
+
+                        <div class="settings-container">
+
+                            <button class="secondary-button" id="analysis-settings">
+                                <!-- Keep your existing settings SVG here -->
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16px" width="16px" fill="currentColor"><path d="M9.25,22l-0.4-3.2q-0.32-0.13-0.61-0.3T7.68,18.13L4.7,19.38L1.95,14.63l2.58-1.95Q4.5,12.5 4.5,12.34q0-0.16 0-0.34t0-0.34t0.03-0.34L1.95,9.38L4.7,4.63L7.68,5.88Q7.95,5.68 8.25,5.5t0.6-0.3L9.25,2h5.5l0.4,3.2q0.33,0.13 0.61,0.3t0.56,0.38L19.3,4.63l2.75,4.75l-2.57,1.95q0.02,0.18 0.02,0.34t0,0.34t0,0.34t-0.05,0.34l2.57,1.95l-2.75,4.75l-2.95-1.25q-0.27,0.2-0.57,0.38t-0.6,0.3L14.75,22H9.25ZM11,20h1.98l0.35-2.65q0.78-0.2 1.44-0.59t1.21-0.94l2.47,1.03l0.98-1.7l-2.15-1.63q0.13-0.35 0.17-0.74T17.5,12t-0.05-0.79q-0.05-0.39-0.17-0.74l2.15-1.63l-0.98-1.7L15.98,8.2q-0.55-0.57-1.21-0.96T13.33,6.65L13,4H11.03L10.68,6.65Q9.9,6.85 9.24,7.24T8.03,8.17L5.55,7.15L4.58,8.85l2.15,1.6Q6.6,10.83 6.55,11.2T6.5,12q0,0.4 0.05,0.77t0.17,0.75L4.58,15.15l0.98,1.7L8.03,15.8q0.55,0.58 1.21,0.96t1.44,0.59L11,20Zm1.05-4.5q1.45,0 2.47-1.03T15.55,12T14.53,9.52T12.05,8.5q-1.47,0-2.49,1.02T8.55,12t1.01,2.47t2.49,1.03ZM12,12Z"/></svg>
+                            </button>
+
+                            <div class="settings-dropdown" id="settings-dropdown">
+
+                                <button class="setting-option" id="reanalyze">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20px" width="20px" fill="currentColor"><path d="M12,20q-3.35,0-5.68-2.32T4,12T6.33,6.32T12,4q1.73,0 3.3,0.71Q16.88,5.43 18,6.75V4h2v7H13V9h4.2q-0.8-1.4-2.19-2.2T12,6Q9.5,6 7.75,7.75T6,12t1.75,4.25T12,18q1.93,0 3.48-1.1T17.65,14h2.1q-0.7,2.65-2.85,4.32T12,20Z"/></svg>
+                                    <div class="option-inner">
+                                        <h4>Re-Analyse</h4>
+                                        <small>Run a new prediction using the patient's existing input data.</small>
+                                    </div>
+                                </button>   
+
+                                <button class="setting-option" id="change-privacy-button">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20px" width="20px" fill="currentColor"><path d="M10.5,15.5h3V13H16V10H13.5V7.5h-3V10H8v3h2.5v2.5ZM12,22q-3.47-0.88-5.74-3.99T4,11.1V5l8-3l8,3v6.1q0,3.8-2.26,6.91T12,22Zm0-2.1q2.6-0.82 4.3-3.3T18,11.1V6.38L12,4.13L6,6.38V11.1q0,3.03 1.7,5.5T12,19.9ZM12,12Z"/></svg>
+                                    <div class="option-inner">
+                                        <h4>Change Privacy</h4>
+                                        <small>Set to Public or Set to Private, depending on the current status.</small>
+                                    </div>
+                                </button>
+
+                                <button class="setting-option" id="rename-analysis">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20px" width="20px" fill="currentColor"><path d="M5,19H6.43L16.2,9.23L14.78,7.8L5,17.58V19ZM3,21V16.75L16.2,3.57q0.3-0.28 0.66-0.43T17.63,3q0.4,0 0.78,0.15T19.05,3.6L20.43,5q0.3,0.27 0.44,0.65T21,6.4q0,0.4-0.14,0.76T20.43,7.82L7.25,21H3ZM19,6.4L17.6,5L19,6.4ZM15.48,8.52L14.78,7.8L16.2,9.23l-0.72-0.7Z"/></svg>
+                                    <div class="option-inner">
+                                        <h4>Rename Analysis</h4>
+                                        <small>Give the analysis a recognizable title.</small>
+                                    </div>
+                                </button>
+
+                                <button class="setting-option" id="change-password">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20px" width="20px" fill="currentColor"><path d="M7,18q-2.5,0-4.25-1.75T1,12T2.75,7.75T7,6q1.65,0 3.03,0.82T12.2,9H23v6H21v3H15V15H12.2q-0.8,1.35-2.18,2.18T7,18Zm0-2q1.65,0 2.65-1.01q1-1.01 1.2-1.99H17v3h2V13h2V11H10.85q-0.2-0.98-1.2-1.99T7,8T4.18,9.17T3,12t1.17,2.82T7,16Zm0-2q0.83,0 1.41-0.59T9,12T8.41,10.59Q7.83,10 7,10T5.59,10.59Q5,11.18 5,12t0.59,1.41T7,14Zm0-2Z"/></svg>
+                                    <div class="option-inner">
+                                        <h4>Change Password</h4>
+                                        <small>Set a new password for higher security.</small>
+                                    </div>
+                                </button>
+
+                                <div class="settings-divider"></div>
+
+                                <button class="setting-option danger" id="delete-analysis">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16px" width="16px" fill="currentColor"><path d="M7,21q-0.82,0-1.41-0.59T5,19V6H4V4H9V3h6V4h5V6H19V19q0,0.82-0.59,1.41T17,21H7ZM17,6H7V19H17V6ZM9,17h2V8H9v9Zm4,0h2V8H13v9ZM7,6V19V6Z"/></svg>Delete Analysis
+                                </button>
+
+                            </div>
+
+                        </div>
+                        <button onclick="downloadResult(analysisId)" class="secondary-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M12,16L7,11L8.4,9.55l2.6,2.6V4h2v8.15l2.6-2.6L17,11l-5,5ZM6,20q-0.82,0-1.41-0.59T4,18V15H6v3H18V15h2v3q0,0.82-0.59,1.41T18,20H6Z"/></svg>Reports</button>
+                        <a href="/dashboard"><button class="primary-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M13,9V3h8V9H13ZM3,13V3h8V13H3Zm10,8V11h8V21H13ZM3,21V15h8v6H3ZM5,11H9V5H5v6Zm10,8h4V13H15v6ZM15,7h4V5H15V7ZM5,19H9V17H5v2Zm4-8Zm6-4Zm0,6ZM9,17Z"/></svg>Dashboard</button></a>
+                    </div>
+                </div>
+                <div class="wrapper">
+                    <div class="hero-part-analysis-result">
+                        <h1 id="prediction-heading">Loading Prediction...</h1>
+                        <p id="prediction-subtitle">Preparing your analysis results...</p>
+                    </div>    
+                </div>
+
+                <div class="top-block">
+                    <div class="top-left">
+                        <div class="percentage-display">
+
+                            <!-- Prediction Probability Visualization -->
+
+                            <div class="prediction-visualization">
+
+                                <div class="visualization-heading">
+                                    <h3>Readmission Risk Visualization</h3>
+                                    <p>Visual representation of the model's estimated probability.</p>
+                                </div>
+
+                                <div class="prediction-chart-container">
+
+                                    <canvas id="prediction-chart"></canvas>
+
+                                </div>
+
+                                <div class="chart-legend">
+
+                                    <div>
+                                        <span class="legend-color risk-color"></span>
+                                        <span>Estimated Readmission Probability</span>
+                                    </div>
+
+                                    <div>
+                                        <span class="legend-color remaining-color"></span>
+                                        <span>Remaining Probability</span>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                            <div class="percent-head">
+
+                                <div class="percent-card">
+                                    <p class="probability-display" id="probability-display">--</p>
+
+                                    <div class="metric-heading">
+                                        <h3>Readmission Probability</h3>
+
+                                        <span class="info-icon" tabindex="0" aria-label="About readmission probability">
+                                            i
+                                            <span class="tooltip">
+                                                It is the model's estimated likelihood that a patient may need to be admitted to a hospital again within 30 days after discharge. This is an experimental prediction, not a guarantee.
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="percent-card">
+                                    <p class="probability-display" id="inpatient-visits">--</p>
+
+                                    <div class="metric-heading">
+                                        <h3>Inpatient Visits</h3>
+
+                                        <span class="info-icon" tabindex="0" aria-label="About inpatient visits">
+                                            i
+                                            <span class="tooltip">
+                                                The number of previous times a patient was admitted to a hospital for treatment and stayed overnight or longer.
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <div class="percent-head">
+
+                                <div class="percent-card">
+                                    <p class="probability-display" id="emergency-visits">--</p>
+
+                                    <div class="metric-heading">
+                                        <h3>Emergency Visits</h3>
+
+                                        <span class="info-icon" tabindex="0" aria-label="About emergency visits">
+                                            i
+                                            <span class="tooltip">
+                                                The number of previous visits to an emergency department for urgent medical attention.
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="percent-card">
+                                    <p class="probability-display" id="outpatient-visits">--</p>
+
+                                    <div class="metric-heading">
+                                        <h3>Outpatient Visits</h3>
+
+                                        <span class="info-icon" tabindex="0" aria-label="About outpatient visits">
+                                            i
+                                            <span class="tooltip">
+                                                The number of previous hospital or clinic visits where a patient received medical care without being admitted for an overnight hospital stay.
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <div>
+                                <p class="information"><b>Notice:</b> These results are not a medical diagnosis or a guarantee of future health outcomes. Do not rely solely on these predictions when making healthcare decisions. Please discuss your results with your healthcare provider and seek professional guidance regarding your health and follow-up care.</p>
+                            </div>
+
+                            <div class="bottom-buttons">
+                                <a href="/dashboard"><button class="primary-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M13,9V3h8V9H13ZM3,13V3h8V13H3Zm10,8V11h8V21H13ZM3,21V15h8v6H3ZM5,11H9V5H5v6Zm10,8h4V13H15v6ZM15,7h4V5H15V7ZM5,19H9V17H5v2Zm4-8Zm6-4Zm0,6ZM9,17Z"/></svg>Go to dashboard</button></a>
+                                <!-- <button class="secondary-button" onclick="downloadResult(analysisId)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M12,16L7,11L8.4,9.55l2.6,2.6V4h2v8.15l2.6-2.6L17,11l-5,5ZM6,20q-0.82,0-1.41-0.59T4,18V15H6v3H18V15h2v3q0,0.82-0.59,1.41T18,20H6Z"/></svg>Download results</button> -->
+                                <!-- <button class="secondary-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M17,22q-1.25,0-2.13-0.88T14,19q0-0.15 0.08-0.7L7.05,14.2q-0.4,0.38-0.93,0.59T5,15q-1.25,0-2.13-0.88T2,12T2.88,9.88T5,9Q5.6,9 6.13,9.21T7.05,9.8l7.03-4.1q-0.05-0.18-0.06-0.34T14,5q0-1.25 0.88-2.13T17,2t2.13,0.88T20,5T19.13,7.13T17,8q-0.6,0-1.13-0.21T14.95,7.2L7.93,11.3q0.05,0.18 0.06,0.34T8,12T7.99,12.36T7.93,12.7l7.03,4.1q0.4-0.38 0.92-0.59T17,16q1.25,0 2.13,0.88T20,19t-0.88,2.13T17,22Zm0-2q0.43,0 0.71-0.29Q18,19.43 18,19t-0.29-0.71T17,18t-0.71,0.29T16,19t0.29,0.71T17,20ZM5,13q0.43,0 0.71-0.29Q6,12.43 6,12T5.71,11.29T5,11q-0.42,0-0.71,0.29T4,12t0.29,0.71T5,13ZM17.71,5.71Q18,5.43 18,5T17.71,4.29T17,4T16.29,4.29T16,5t0.29,0.71T17,6t0.71-0.29ZM17,19ZM5,12ZM17,5Z"/></svg>Share with Doctor</button> -->
+                                <a href="#share-to-doctor"><button class="secondary-button" title="Mail Results to your Doctor"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M4,20q-0.82,0-1.41-0.59T2,18V6Q2,5.18 2.59,4.59T4,4H20q0.83,0 1.41,0.59Q22,5.18 22,6V18q0,0.82-0.59,1.41T20,20H4Zm8-7L4,8V18H20V8l-8,5Zm0-2l8-5H4l8,5ZM4,8V6V8V18V8Z"/></svg> Mail Doctor</button></a>
+                                <button class="secondary-button" id="copy-analysis-link" title="Copy analysis link"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="currentColor"><path d="M11,17H7q-2.07,0-3.54-1.46T2,12Q2,9.92 3.46,8.46T7,7h4V9H7Q5.75,9 4.88,9.88T4,12t0.88,2.13T7,15h4v2ZM8,13V11h8v2H8Zm5,4V15h4q1.25,0 2.13-0.88T20,12T19.13,9.88T17,9H13V7h4q2.07,0 3.54,1.46T22,12t-1.46,3.54T17,17H13Z"/></svg> Copy Link</button>
+                            </div>
+                        </div>
+
+                        <div class="promotion">
+                            <div class="promotion-logo-text">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="60px" width="60px" fill="var(--primary)"><path d="M8,18h8V16H8v2Zm0-4h8V12H8v2ZM6,22q-0.82,0-1.41-0.59T4,20V4Q4,3.17 4.59,2.59T6,2h8l6,6V20q0,0.82-0.59,1.41T18,22H6ZM13,9V4H6V20H18V9H13ZM6,4V9V4V9V20V4Z"/></svg>
+                                <div>
+                                    <h3>Download Reports Instantly</h3>
+                                    <p>Share your downloaded reports with your doctor for personalized guidance.</p>
+                                </div>
+                            </div>
+                            <div>
+                            <button class="primary-button" onclick="downloadResult(analysisId)">Download Reports</button></div>
+                        </div>
+                    </div>
+
+                    
+
+                    <div class="advice-and-bar">
+                        <div class="advice-block">
+                            <div class="ai-heading">
+                            <svg
+                                class="ai-logo-animation"
+                                width="24px" height="24px"
+                                viewBox="0 0 32 32"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+
+                                <path
+                                    d="M16 1.5
+                                    C18.5 10.5 21.5 13.5 30.5 16
+                                    C21.5 18.5 18.5 21.5 16 30.5
+                                    C13.5 21.5 10.5 18.5 1.5 16
+                                    C10.5 13.5 13.5 10.5 16 1.5Z"
+                                    fill="currentColor"
+                                />
+
+                            </svg>
+
+                            <h3>Patient Guidance (AI-Generated)</h3>
+                            </div>
+                            <div id="patient-advice">Generating patient guidance...</div>
+
+                            <!-- <p class="ai-warning">AI Responses powered by Groq AI. </p> -->
+                             <div class="deep-understand">
+                                <p class="ai-warning">AI can make mistakes, so double-check it</p>
+                                <button id="deep-understand-button" class="primary-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M9.75,21q-1.28,0-2.2-0.89T6.5,17.98Q5,17.77 4,16.65Q3,15.53 3,14q0-0.53 0.14-1.04T3.55,12q-0.27-0.45-0.41-0.95T3,10Q3,8.48 4,7.36T6.48,6.05Q6.55,4.77 7.5,3.89T9.75,3q0.65,0 1.21,0.25T12,3.92q0.45-0.42 1.03-0.67T14.25,3q1.3,0 2.24,0.88T17.5,6.02q1.48,0.2 2.49,1.32Q21,8.48 21,10q0,0.55-0.14,1.05T20.45,12q0.27,0.45 0.41,0.96Q21,13.48 21,14q0,1.55-1.01,2.66q-1.01,1.11-2.51,1.31q-0.13,1.25-1.04,2.14Q15.53,21 14.25,21q-0.63,0-1.21-0.24T12,20.1q-0.47,0.42-1.05,0.66T9.75,21ZM13,6.25v11.5q0,0.52 0.36,0.89T14.25,19q0.5,0 0.86-0.4t0.39-0.9q-0.52-0.2-0.96-0.54t-0.79-0.81Q13.5,16 13.56,15.6t0.41-0.65t0.75-0.19t0.65,0.41q0.28,0.4 0.7,0.61T17,16q0.82,0 1.41-0.59T19,14q0-0.13-0.01-0.25T18.93,13.5q-0.43,0.25-0.91,0.38Q17.53,14 17,14q-0.43,0-0.71-0.29Q16,13.43 16,13t0.29-0.71T17,12q0.82,0 1.41-0.59T19,10q0-0.83-0.59-1.4Q17.83,8.02 17,8q-0.27,0.45-0.71,0.79T15.33,9.32q-0.4,0.15-0.78-0.03q-0.38-0.17-0.5-0.57t0.04-0.78t0.56-0.5Q15.03,7.32 15.26,7T15.5,6.25q0-0.53-0.36-0.89T14.25,5T13.36,5.36Q13,5.72 13,6.25Zm-2,11.5V6.25q0-0.53-0.36-0.89T9.75,5T8.86,5.36Q8.5,5.72 8.5,6.25q0,0.4 0.22,0.74q0.23,0.34 0.6,0.46q0.4,0.13 0.57,0.5q0.18,0.38 0.05,0.78Q9.8,9.13 9.43,9.3Q9.05,9.48 8.65,9.32Q8.13,9.13 7.69,8.79T6.98,8Q6.18,8.02 5.59,8.61T5,10q0,0.82 0.59,1.41T7,12q0.43,0 0.71,0.29T8,13T7.71,13.71T7,14q-0.52,0-1.01-0.13T5.08,13.5q-0.05,0.13-0.06,0.25T5,14q0,0.82 0.59,1.41T7,16q0.5,0 0.93-0.21t0.7-0.61q0.25-0.35 0.65-0.41t0.75,0.19t0.41,0.65t-0.19,0.75q-0.35,0.47-0.8,0.82Q9,17.52 8.48,17.73q0.03,0.5 0.4,0.89T9.75,19q0.53,0 0.89-0.36T11,17.75ZM12,12Z"/></svg>Deep Understand</button>
+                            </div>
+                        </div>
+                        
+                        
+                        
+                        <!-- ==========================================
+                        PATIENT-SPECIFIC MODEL CONTRIBUTIONS
+                    ========================================== -->
+
+                    <div class="contribution-block">
+
+                        <div class="contribution-header">
+                            <div>
+                                <h3>Factors Influencing This Prediction</h3>
+                                <p>
+                                    A breakdown of how patient information influenced
+                                    the model's prediction.
+                                </p>
+                            </div>
+
+                            <div class="contribution-probability">
+                                <h3 id="contribution-probability">--</h3>
+                                <span>Readmission Probability</span>
+                            </div>
+                        </div>
+
+                        <div class="contribution-chart-container">
+                            <canvas id="contribution-chart"></canvas>
+                        </div>
+                        
+                        <p class="contribution-note">
+                            <b>Notice: </b>Positive values push the model towards readmission,
+                            while negative values push it away. These are
+                            model-specific contributions, not medical causes.
+                        </p>
+                        
+                    </div>
+                </div>
+            </div>
+
+            <div class="recommendation">
+                <div class="reco-head">
+                    <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="30px" width="30px" fill="currentColor"><path d="M18,21H7V8l7-7l1.25,1.25q0.18,0.17 0.29,0.47T15.65,3.3V3.65L14.55,8H21q0.8,0 1.4,0.6T23,10v2q0,0.17-0.05,0.38t-0.1,0.38l-3,7.05q-0.23,0.5-0.75,0.85T18,21ZM9,19h9l3-7V10H12l1.35-5.5L9,8.85V19ZM9,8.85V10v2v7V8.85ZM7,8v2H4v9H7v2H2V8H7Z"/></svg>Recommended Doctors</h2>
+                    <p>These suggestions are based on your estimated readmission
+                        risk. Discuss your care and follow-up needs with a qualified
+                        healthcare professional.</p>
+
+                    <p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="18px" width="18px" fill="var(--primary)"><path d="M10.95,15.55L16.6,9.9L15.18,8.48L10.95,12.7l-2.1-2.1L7.43,12.02l3.53,3.53ZM12,22q-3.47-0.88-5.74-3.99T4,11.1V5l8-3l8,3v6.1q0,3.8-2.26,6.91T12,22Zm0-2.1q2.6-0.82 4.3-3.3T18,11.1V6.38L12,4.13L6,6.38V11.1q0,3.03 1.7,5.5T12,19.9ZM12,12Z"/></svg> Indicates Genuine Real Time Professionals.</p>
+                </div>
+
+                <div class="reco-cards" id="reco-cards"></div>
+            </div>
+
+                <div class="detail-block">
+
+                    <div class="detail-header">
+                        <h3>Analysis Configuration</h3>
+                    </div>
+                    
+                    <h5 class="result-heading">Patient Details</h5>
+                        <h3 id="patient-name">Loading...</h3>
+
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Patient Age</span>
+                            <p id="patient-age">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Patient Age Group</span>
+                            <p id="patient-age-group">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Patient Gender</span>
+                            <p id="patient-gender">--</p>
+                        </div>
+                    </div>
+
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Admission Type</span>
+                            <p id="admission-type">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Discharge Disposition Type</span>
+                            <p id="discharge-disposition-id">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Admission Source Type</span>
+                            <p id="admission-source">--</p>
+                        </div>
+                    </div>
+
+                    <h5 class="result-heading">Analysis Details</h5>
+
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Analysis ID</span>
+                            <p id="analysis-id">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Analysis made on</span>
+                            <p id="analysis-date">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Analysis Type</span>
+                            <p id="analysis-type">--</p>
+                        </div>
+                    </div>
+
+                    <h5 class="result-heading">Prediction Results</h5>
+
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Readmission Probability</span>
+                            <p id="readmission-probability">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Classification Threshold</span>
+                            <p id="classification-threshold">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Model Version</span>
+                            <p id="model-version">--</p>
+                        </div>
+                    </div>
+
+                    <h5 class="result-heading">Hospitalization Details</h5>
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Medical Speciality</span>
+                            <p id="medical-speciality">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Time in Hospital (Days)</span>
+                            <p id="days-in-hospital">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Lab Procedures</span>
+                            <p id="lab-procedures">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Number of Procedures</span>
+                            <p id="num-procedures">--</p>
+                        </div>
+                    </div>
+
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Number of Medications</span>
+                            <p id="number-medications">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Number of Diagnoses</span>
+                            <p id="number-diagnoses">--</p>
+                        </div>
+                    </div>
+
+                    <h5 class="result-heading">Laboratory & Diabetes Information</h5>
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Maximum Glucose Serum</span>
+                            <p id="max_glu_serum">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>HbA1c Result</span>
+                            <p id="a1c">--</p>
+                        </div>
+                        <div class="detail-card">
+                            <span>Medication Change</span>
+                            <p id="change">--</p>
+                        </div>
+                    </div>
+                    <div class="detail-row">
+                        <div class="detail-card">
+                            <span>Diabetes Medication</span>
+                            <p id="diabetes">--</p>
+                        </div>
+                    </div>
+
+                </div>
+                
+                
+                <div class="share-container" id="share-to-doctor">
+
+                    <div class="share-head">
+                        <div>
+                            <h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M17,22q-1.25,0-2.13-0.88T14,19q0-0.15 0.08-0.7L7.05,14.2q-0.4,0.38-0.93,0.59T5,15q-1.25,0-2.13-0.88T2,12T2.88,9.88T5,9Q5.6,9 6.13,9.21T7.05,9.8l7.03-4.1q-0.05-0.18-0.06-0.34T14,5q0-1.25 0.88-2.13T17,2t2.13,0.88T20,5T19.13,7.13T17,8q-0.6,0-1.13-0.21T14.95,7.2L7.93,11.3q0.05,0.18 0.06,0.34T8,12T7.99,12.36T7.93,12.7l7.03,4.1q0.4-0.38 0.92-0.59T17,16q1.25,0 2.13,0.88T20,19t-0.88,2.13T17,22Zm0-2q0.43,0 0.71-0.29Q18,19.43 18,19t-0.29-0.71T17,18t-0.71,0.29T16,19t0.29,0.71T17,20ZM5,13q0.43,0 0.71-0.29Q6,12.43 6,12T5.71,11.29T5,11q-0.42,0-0.71,0.29T4,12t0.29,0.71T5,13ZM17.71,5.71Q18,5.43 18,5T17.71,4.29T17,4T16.29,4.29T16,5t0.29,0.71T17,6t0.71-0.29ZM17,19ZM5,12ZM17,5Z"/></svg>Share analysis with your doctor</h2>
+                            <p>
+                                Enter your healthcare provider's email address to
+                                generate a professional email containing the analysis results.
+                            </p>
+                        </div>
+                        <div>
+                            <button
+                                class="primary-button"
+                                id="generate-email"
+                            >
+                                Generate Email
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="share-form">
+
+                        <div class="input-form-e-w">
+                            <label for="doctor-email">Healthcare provider's email</label>
+                            <input
+                                type="email"
+                                id="doctor-email"
+                                placeholder="doctor@example.com"
+                                required
+                            >
+                        </div>
+
+                        <div class="input-form-e-w">
+                            <label for="email-subject">Email subject</label>
+                            <input
+                                type="text"
+                                id="email-subject"
+                                placeholder="Subject will be auto-generated"
+                                readonly
+                            >
+                        </div>
+
+                        <div class="message-preview">
+                            <label for="email-message">Generated email preview</label>
+                            <textarea
+                                id="email-message"
+                                rows="14"
+                                readonly
+                                placeholder="Your auto-generated patient's analysis report will appear here..."
+                            ></textarea>
+                        </div>
+
+                        <div class="acknowledgements-container">
+                            <div class="acknowledgements">
+                                <input
+                                    type="checkbox"
+                                    id="share-acknowledgement"
+                                >
+                                <label for="share-acknowledgement">
+                                    I authorize sharing this patient's analysis
+                                    information with the specified healthcare provider.
+                                </label>
+                            </div>
+
+                            <div class="acknowledgements">
+                                <input
+                                    type="checkbox"
+                                    id="medical-acknowledgement"
+                                >
+                                <label for="medical-acknowledgement">
+                                    I understand that HosPred provides experimental
+                                    AI-generated predictions, not a medical diagnosis.
+                                </label>
+                            </div>
+
+                            <p class="information-share"><b>Note: </b>If clicking <b>Open Email</b> does not open Gmail, please enable the necessary email-handler permissions in your browser settings. This will allow HosPred to open a pre-filled email draft that you can review and share with your healthcare provider.</p>
+                        </div>
+
+                    </div>
+
+                    <div class="share-buttons">
+                        <button
+                            class="primary-button"
+                            id="generate-email-2"
+                        >
+                            Generate Email
+                        </button>
+
+                        <button
+                            class="secondary-button"
+                            id="open-email-draft"
+                            type="button"
+                        >
+                            Open Email
+                        </button>
+                    </div>
+
+                </div>
+
+
+                <!-- ==========================================
+                    RENAME ANALYSIS DIALOG
+                ========================================== -->
+
+                <div class="rename-overlay" id="rename-overlay">
+
+                    <div class="rename-dialog">
+
+                        <div class="rename-header">
+                            <div>
+                                <h2>Rename Analysis</h2>
+                                <p>Give this analysis a recognizable title.</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="rename-close"
+                                id="close-rename"
+                                aria-label="Close dialog"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <form id="rename-form">
+
+                            <div class="rename-input-group">
+
+                                <label for="analysis-name-input">
+                                    Analysis name
+                                </label>
+
+                                <input
+                                    type="text"
+                                    id="analysis-name-input"
+                                    name="analysis_name"
+                                    placeholder="e.g. Initial Patient Assessment"
+                                    maxlength="150"
+                                    required
+                                >
+
+                                <small>Maximum 150 characters.</small>
+
+                            </div>
+
+                            <div class="rename-buttons">
+
+                                <button
+                                    type="button"
+                                    class="secondary-button"
+                                    id="cancel-rename"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    class="primary-button"
+                                    id="save-rename"
+                                >
+                                    Save Changes
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+                <!-- Change Privacy Dialog -->
+                <div class="rename-overlay" id="privacy-overlay">
+
+                    <div class="rename-dialogue">
+
+                        <div class="rename-header">
+                            <div>
+                                <h2 id="privacy-dialogue-title">Change Privacy?</h2>
+
+                                <p id="privacy-dialogue-message">
+                                    Are you sure you want to make this analysis private?
+                                    Access will require password verification.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="rename-close"
+                                id="close-privacy"
+                                aria-label="Close dialog"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <div class="rename-buttons">
+
+                            <button
+                                type="button"
+                                class="secondary-button"
+                                id="cancel-privacy"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                class="primary-button"
+                                id="confirm-privacy"
+                            >
+                                Continue
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- Set Analysis Password Dialog -->
+                <div class="rename-overlay" id="privacy-password-overlay">
+
+                    <div class="rename-dialogue">
+
+                        <div class="rename-header">
+                            <div>
+                                <h2>Set Analysis Password</h2>
+
+                                <p>
+                                    Create a password to protect access to this analysis.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="rename-close"
+                                id="close-privacy-password"
+                                aria-label="Close dialog"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <form id="privacy-password-form">
+
+                            <div class="rename-input-group">
+
+                                <label for="new-analysis-password">
+                                    New Password
+                                </label>
+
+                                <input
+                                    type="password"
+                                    id="new-analysis-password"
+                                    placeholder="Enter a password"
+                                    minlength="8"
+                                    required
+                                >
+
+                            </div>
+
+                            <div class="rename-input-group">
+
+                                <label for="confirm-analysis-password">
+                                    Confirm Password
+                                </label>
+
+                                <input
+                                    type="password"
+                                    id="confirm-analysis-password"
+                                    placeholder="Re-enter your password"
+                                    minlength="8"
+                                    required
+                                >
+
+                            </div>
+
+                            <div class="rename-buttons">
+
+                                <button
+                                    type="button"
+                                    class="secondary-button"
+                                    id="cancel-privacy-password"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    class="primary-button"
+                                    id="save-privacy-password"
+                                >
+                                    Make Private
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Verify Device Ownership Dialog -->
+                <div class="rename-overlay" id="privacy-owner-overlay">
+
+                    <div class="rename-dialogue">
+
+                        <div class="rename-header">
+                            <div>
+                                <h2>Verify Device Ownership</h2>
+
+                                <p>
+                                    Enter your device ownership password to authorize
+                                    making this analysis private.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="rename-close"
+                                id="close-privacy-owner"
+                                aria-label="Close dialog"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <form id="privacy-owner-form">
+
+                            <div class="rename-input-group">
+
+                                <label for="device-owner-password">
+                                    Device Ownership Password
+                                </label>
+
+                                <input
+                                    type="password"
+                                    id="device-owner-password"
+                                    placeholder="Enter your ownership password"
+                                    required
+                                    autocomplete="current-password"
+                                >
+
+                                <p id="device-message"></p>
+
+                            </div>
+
+                            <div class="rename-buttons">
+
+                                <button
+                                    type="button"
+                                    class="secondary-button"
+                                    id="cancel-privacy-owner"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    class="primary-button"
+                                    id="verify-privacy-owner"
+                                >
+                                    Continue
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            
+            
+
+        </div>
+
+        <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/dompurify@3.3.1/dist/purify.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script src="/static/js/result.js"></script>
+    </section>
+    
+    <script src="/static/js/navbar.js"></script>
+</body>
+<footer>
+    <div class="foot-container">
+
+        <div class="footer-brand">
+            <h3>Hos<span>Pred.</span></h3>
+            <p>
+                AI-powered hospital readmission prediction
+                for research and informational purposes.
+            </p>
+        </div>
+
+        <div class="footer-bottom">
+            <p>
+                &copy; 2026 HosPred.All rights reserved.
+            </p>
+
+            <p>
+                Designed using our frontend development skills, with AI tools assisting in the development process.
+            </p>
+        </div>
+
+        <div class="footer-disclaimer">
+            <p>
+                Predictions are experimental and should not replace
+                professional medical judgment or clinical decisions.
+            </p>
+        </div>
+
+    </div>
+</footer>
+</html>
